@@ -1,0 +1,1125 @@
+{
+  "format": 4,
+  "revision": 78,
+  "composition": {
+    "title": "沿岸的风",
+    "brief": "15 秒海岸短片。以海岸远景、旅人望海和礁石浪花组成三个镜头，演示人设引用、分镜到剪辑、多音轨、字幕、裁切分割、淡入淡出和导出。",
+    "people": [
+      {
+        "id": "demo-traveler",
+        "name": "旅人",
+        "description": "独自走在海崖小路上的徒步者。短黑发，深青色防风外套，背炭灰色背包。镜头间沿用相同衣着和海岸阴天色调。",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。成年东亚徒步者胸部以上的三分之二侧面。短黑发被风吹起，穿深青色防风外套，背炭灰色背包。人物靠画面左侧向右望海，背景岩岸和地平线略虚化。自然面部细节，无饰品和标识。",
+        "imageAssetId": "59e2576d-1d30-4c06-9466-1eecd521839e"
+      }
+    ],
+    "shots": [
+      {
+        "id": "demo-shot-coast",
+        "trackId": "storyboard-1",
+        "start": 0,
+        "duration": 144,
+        "title": "海岸远景",
+        "description": "沿着海崖小路向远处看，潮水拍进岩湾。",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。从海岸步道高处拍摄远景。左侧岩崖与草坡延伸至远处岬角，右侧是蓝灰色海水和白浪。近处可见小路和风中草丛。无人，近景草丛、海岬与地平线形成纵深。",
+        "motionPrompt": "从高处缓慢向前推，略向海面移动。",
+        "personIds": [
+          "demo-traveler"
+        ]
+      },
+      {
+        "id": "demo-shot-traveler",
+        "trackId": "storyboard-1",
+        "start": 144,
+        "duration": 150,
+        "title": "旅人望海",
+        "description": "旅人停在风口，望向海平线。",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。成年东亚徒步者胸部以上的三分之二侧面。短黑发被风吹起，穿深青色防风外套，背炭灰色背包。人物靠画面左侧向右望海，背景岩岸和地平线略虚化。自然面部细节，无饰品和标识。",
+        "motionPrompt": "轻推人物侧脸，保留右侧海面的留白。",
+        "personIds": [
+          "demo-traveler"
+        ]
+      },
+      {
+        "id": "demo-shot-surf",
+        "trackId": "storyboard-1",
+        "start": 294,
+        "duration": 150,
+        "title": "浪花落岸",
+        "description": "切到礁石和白色浪花，最后淡出。",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。从靠近水面的礁石平台拍摄。白色浪花铺开，前景两侧是深灰色岩石，画面上方可见蓝灰海面和远处低矮的岬角。浪花纹理清楚，海浪主体周围留出少量运镜空间。",
+        "motionPrompt": "从浪花近处缓慢拉远，露出两侧礁石。",
+        "personIds": []
+      }
+    ],
+    "timeline": {
+      "tracks": [
+        {
+          "id": "storyboard-1",
+          "kind": "storyboard",
+          "name": "分镜",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "video-1",
+          "kind": "video",
+          "name": "V1",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "audio-1",
+          "kind": "audio",
+          "name": "海浪",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "demo-music",
+          "kind": "audio",
+          "name": "配乐",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "captions-1",
+          "kind": "captions",
+          "name": "字幕",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "demo-reference-image-storyboard-1",
+          "kind": "reference",
+          "name": "参考图",
+          "muted": false,
+          "disabled": false,
+          "locked": false,
+          "parentTrackId": "storyboard-1"
+        },
+        {
+          "id": "demo-reference-video-storyboard-1",
+          "kind": "reference",
+          "name": "参考视频",
+          "muted": false,
+          "disabled": false,
+          "locked": false,
+          "parentTrackId": "storyboard-1"
+        }
+      ],
+      "clips": [
+        {
+          "id": "demo-clip-coast",
+          "trackId": "video-1",
+          "assetId": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+          "start": 0,
+          "sourceStart": 12,
+          "duration": 143,
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 21,
+          "fadeOut": 0
+        },
+        {
+          "id": "demo-clip-traveler-a",
+          "trackId": "video-1",
+          "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+          "start": 143,
+          "sourceStart": 8,
+          "duration": 79,
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "demo-clip-traveler-b",
+          "trackId": "video-1",
+          "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+          "start": 222,
+          "sourceStart": 87,
+          "duration": 78,
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "demo-clip-surf",
+          "trackId": "video-1",
+          "assetId": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+          "start": 300,
+          "sourceStart": 15,
+          "duration": 150,
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 33
+        },
+        {
+          "id": "demo-clip-ambience",
+          "trackId": "audio-1",
+          "assetId": "fc795a5a-8b32-4fc1-b112-8a8005e24d06",
+          "start": 0,
+          "sourceStart": 12,
+          "duration": 450,
+          "volume": 0.82,
+          "caption": "",
+          "fadeIn": 19,
+          "fadeOut": 41
+        },
+        {
+          "id": "demo-clip-music",
+          "trackId": "demo-music",
+          "assetId": "50d02462-e8e3-4eb3-ad41-7e4456149fc5",
+          "start": 27,
+          "sourceStart": 0,
+          "duration": 423,
+          "volume": 0.56,
+          "caption": "",
+          "fadeIn": 42,
+          "fadeOut": 54
+        },
+        {
+          "id": "demo-clip-subtitle-intro",
+          "trackId": "captions-1",
+          "assetId": null,
+          "start": 28,
+          "sourceStart": 0,
+          "duration": 91,
+          "volume": 1,
+          "caption": "沿岸的风",
+          "fadeIn": 10,
+          "fadeOut": 14
+        },
+        {
+          "id": "demo-clip-subtitle-traveler",
+          "trackId": "captions-1",
+          "assetId": null,
+          "start": 166,
+          "sourceStart": 0,
+          "duration": 116,
+          "volume": 1,
+          "caption": "风从海上来",
+          "fadeIn": 8,
+          "fadeOut": 14
+        },
+        {
+          "id": "demo-clip-subtitle-surf",
+          "trackId": "captions-1",
+          "assetId": null,
+          "start": 321,
+          "sourceStart": 0,
+          "duration": 106,
+          "volume": 1,
+          "caption": "把脚步留给浪声",
+          "fadeIn": 8,
+          "fadeOut": 20
+        },
+        {
+          "id": "reference-image-demo-shot-coast",
+          "trackId": "demo-reference-image-storyboard-1",
+          "assetId": "bc067d1b-50d2-45e7-b805-b3a2c4683ac1",
+          "start": 0,
+          "sourceStart": 0,
+          "duration": 144,
+          "shotId": "demo-shot-coast",
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "reference-video-demo-shot-coast",
+          "trackId": "demo-reference-video-storyboard-1",
+          "assetId": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+          "start": 0,
+          "sourceStart": 0,
+          "duration": 144,
+          "shotId": "demo-shot-coast",
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "reference-image-demo-shot-traveler",
+          "trackId": "demo-reference-image-storyboard-1",
+          "assetId": "59e2576d-1d30-4c06-9466-1eecd521839e",
+          "start": 144,
+          "sourceStart": 0,
+          "duration": 150,
+          "shotId": "demo-shot-traveler",
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "reference-video-demo-shot-traveler",
+          "trackId": "demo-reference-video-storyboard-1",
+          "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+          "start": 144,
+          "sourceStart": 0,
+          "duration": 150,
+          "shotId": "demo-shot-traveler",
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "reference-image-demo-shot-surf",
+          "trackId": "demo-reference-image-storyboard-1",
+          "assetId": "be435e3a-71a3-4fbe-a0cc-33631af3dd82",
+          "start": 294,
+          "sourceStart": 0,
+          "duration": 150,
+          "shotId": "demo-shot-surf",
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        },
+        {
+          "id": "reference-video-demo-shot-surf",
+          "trackId": "demo-reference-video-storyboard-1",
+          "assetId": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+          "start": 294,
+          "sourceStart": 0,
+          "duration": 150,
+          "shotId": "demo-shot-surf",
+          "volume": 1,
+          "caption": "",
+          "fadeIn": 0,
+          "fadeOut": 0
+        }
+      ],
+      "transitions": []
+    }
+  },
+  "assets": [
+    {
+      "id": "bc067d1b-50d2-45e7-b805-b3a2c4683ac1",
+      "name": "01 海岸远景.png",
+      "kind": "image",
+      "duration": 0,
+      "width": 1672,
+      "height": 941,
+      "hasAudio": false,
+      "generation": {
+        "source": "imagegen",
+        "workflow": "frame",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。从海岸步道高处拍摄远景。左侧岩崖与草坡延伸至远处岬角，右侧是蓝灰色海水和白浪。近处可见小路和风中草丛。无人，近景草丛、海岬与地平线形成纵深。",
+        "targetName": "海岸远景"
+      },
+      "path": "media/bc067d1b-50d2-45e7-b805-b3a2c4683ac1.png"
+    },
+    {
+      "id": "59e2576d-1d30-4c06-9466-1eecd521839e",
+      "name": "02 旅人参考图.png",
+      "kind": "image",
+      "duration": 0,
+      "width": 1672,
+      "height": 941,
+      "hasAudio": false,
+      "generation": {
+        "source": "imagegen",
+        "workflow": "frame",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。成年东亚徒步者胸部以上的三分之二侧面。短黑发被风吹起，穿深青色防风外套，背炭灰色背包。人物靠画面左侧向右望海，背景岩岸和地平线略虚化。自然面部细节，无饰品和标识。",
+        "targetName": "旅人望海"
+      },
+      "path": "media/59e2576d-1d30-4c06-9466-1eecd521839e.png"
+    },
+    {
+      "id": "be435e3a-71a3-4fbe-a0cc-33631af3dd82",
+      "name": "03 浪花落岸.png",
+      "kind": "image",
+      "duration": 0,
+      "width": 1672,
+      "height": 941,
+      "hasAudio": false,
+      "generation": {
+        "source": "imagegen",
+        "workflow": "frame",
+        "prompt": "深秋海崖的写实电影画面。阴天午后，柔光，蓝灰海面，板岩色云层，草坡呈哑光橄榄绿。自然调色，轻微胶片颗粒，16:9 横向构图，地平线平直。画面无文字、标识和边框。从靠近水面的礁石平台拍摄。白色浪花铺开，前景两侧是深灰色岩石，画面上方可见蓝灰海面和远处低矮的岬角。浪花纹理清楚，海浪主体周围留出少量运镜空间。",
+        "targetName": "浪花落岸"
+      },
+      "path": "media/be435e3a-71a3-4fbe-a0cc-33631af3dd82.png"
+    },
+    {
+      "id": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+      "name": "01 海岸远景.mp4",
+      "kind": "video",
+      "duration": 180,
+      "width": 1280,
+      "height": 720,
+      "hasAudio": false,
+      "generation": {
+        "source": "ffmpeg",
+        "workflow": "video",
+        "prompt": "从高处缓慢向前推，略向海面移动。",
+        "targetName": "海岸远景",
+        "referenceAssetId": "bc067d1b-50d2-45e7-b805-b3a2c4683ac1"
+      },
+      "path": "media/2bc32328-6e44-40b4-85fd-cffe1d9b4f66.mp4"
+    },
+    {
+      "id": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+      "name": "02 旅人望海.mp4",
+      "kind": "video",
+      "duration": 180,
+      "width": 1280,
+      "height": 720,
+      "hasAudio": false,
+      "generation": {
+        "source": "ffmpeg",
+        "workflow": "video",
+        "prompt": "轻推人物侧脸，保留右侧海面的留白。",
+        "targetName": "旅人望海",
+        "referenceAssetId": "59e2576d-1d30-4c06-9466-1eecd521839e"
+      },
+      "path": "media/e5f95ea5-8f42-40a6-bb9b-f77040e42fa5.mp4"
+    },
+    {
+      "id": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+      "name": "03 浪花落岸.mp4",
+      "kind": "video",
+      "duration": 180,
+      "width": 1280,
+      "height": 720,
+      "hasAudio": false,
+      "generation": {
+        "source": "ffmpeg",
+        "workflow": "video",
+        "prompt": "从浪花近处缓慢拉远，露出两侧礁石。",
+        "targetName": "浪花落岸",
+        "referenceAssetId": "be435e3a-71a3-4fbe-a0cc-33631af3dd82"
+      },
+      "path": "media/a24be6ed-3d4c-4031-a539-25a0c324471a.mp4"
+    },
+    {
+      "id": "fc795a5a-8b32-4fc1-b112-8a8005e24d06",
+      "name": "海浪环境声.wav",
+      "kind": "audio",
+      "duration": 480,
+      "width": 0,
+      "height": 0,
+      "hasAudio": true,
+      "path": "media/fc795a5a-8b32-4fc1-b112-8a8005e24d06.wav"
+    },
+    {
+      "id": "50d02462-e8e3-4eb3-ad41-7e4456149fc5",
+      "name": "沿岸氛围配乐.wav",
+      "kind": "audio",
+      "duration": 480,
+      "width": 0,
+      "height": 0,
+      "hasAudio": true,
+      "path": "media/50d02462-e8e3-4eb3-ad41-7e4456149fc5.wav"
+    }
+  ],
+  "versions": [
+    {
+      "id": "738339fb-36b4-45f6-9379-4947886ded46",
+      "name": "参考轨演示前",
+      "at": "2026-12-02T09:41:11.051Z",
+      "composition": {
+        "title": "沿岸的风",
+        "brief": "15 秒海岸短片。以海岸远景、旅人望海和礁石浪花组成三个镜头，演示人设引用、分镜到剪辑、多音轨、字幕、裁切分割、淡入淡出和导出。",
+        "people": [
+          {
+            "id": "demo-traveler",
+            "name": "旅人",
+            "description": "独自走在海崖小路上的徒步者。短黑发，深青色防风外套，背炭灰色背包。镜头间沿用相同衣着和海岸阴天色调。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Medium close portrait of a fictional adult East Asian male hiker with short dark windswept hair, clean shaven, in a weathered dark muted teal hiking windbreaker and charcoal backpack. Shown in three-quarter profile from chest up, off-center left, facing right and looking out to sea. Both eyes not necessarily visible. Behind him rocky coast and low horizon softly out of focus. Natural unretouched face, no accessories, no logo. This frame doubles as the character reference.",
+            "imageAssetId": "59e2576d-1d30-4c06-9466-1eecd521839e"
+          }
+        ],
+        "shots": [
+          {
+            "id": "demo-shot-coast",
+            "trackId": "storyboard-1",
+            "start": 0,
+            "duration": 150,
+            "title": "海岸远景",
+            "description": "沿着海崖小路向远处看，潮水拍进岩湾。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Wide establishing shot from a high coastal footpath. Jagged dark green headlands start at frame left and lead towards a distant promontory under a broad layered cloud cover. White surf and a muted blue-gray sea occupy the right half. A tiny dark trail and tufts of wind-tossed grass on the near bluff at lower left. No people. Strong depth from foreground grass to headland to horizon.",
+            "motionPrompt": "从高处缓慢向前推，略向海面移动。",
+            "personIds": [
+              "demo-traveler"
+            ]
+          },
+          {
+            "id": "demo-shot-traveler",
+            "trackId": "storyboard-1",
+            "start": 144,
+            "duration": 150,
+            "title": "旅人望海",
+            "description": "旅人停在风口，望向海平线。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Medium close portrait of a fictional adult East Asian male hiker with short dark windswept hair, clean shaven, in a weathered dark muted teal hiking windbreaker and charcoal backpack. Shown in three-quarter profile from chest up, off-center left, facing right and looking out to sea. Both eyes not necessarily visible. Behind him rocky coast and low horizon softly out of focus. Natural unretouched face, no accessories, no logo. This frame doubles as the character reference.",
+            "motionPrompt": "轻推人物侧脸，保留右侧海面的留白。",
+            "personIds": [
+              "demo-traveler"
+            ]
+          },
+          {
+            "id": "demo-shot-surf",
+            "trackId": "storyboard-1",
+            "start": 299,
+            "duration": 150,
+            "title": "浪花落岸",
+            "description": "切到礁石和白色浪花，最后淡出。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Observational low medium-wide shot from a rocky coastal ledge. White sea foam occupies the lower two thirds, dark slate rock outcrops catch waves foreground left and right, cool gray blue sea and distant low headland across the upper third. Distinct white foam ribbons and delicate atmospheric detail, quiet but powerful. No people. Leave margin around the most visible wave crest for camera motion.",
+            "motionPrompt": "从浪花近处缓慢拉远，露出两侧礁石。",
+            "personIds": []
+          }
+        ],
+        "timeline": {
+          "tracks": [
+            {
+              "id": "storyboard-1",
+              "kind": "storyboard",
+              "name": "分镜",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "video-1",
+              "kind": "video",
+              "name": "V1",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "audio-1",
+              "kind": "audio",
+              "name": "海浪",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "demo-music",
+              "kind": "audio",
+              "name": "配乐",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "captions-1",
+              "kind": "captions",
+              "name": "字幕",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "a26a2931-fd6c-4581-b1c8-96d3489ec764",
+              "kind": "reference",
+              "name": "参考图",
+              "muted": false,
+              "disabled": false,
+              "locked": false,
+              "parentTrackId": "storyboard-1"
+            },
+            {
+              "id": "cc97d0ae-8695-4da7-bb49-9af271595a19",
+              "kind": "reference",
+              "name": "参考视频",
+              "muted": false,
+              "disabled": false,
+              "locked": false,
+              "parentTrackId": "storyboard-1"
+            },
+            {
+              "id": "3a82c281-d103-46bb-ad60-4ed106ff441c",
+              "kind": "reference",
+              "name": "参考图 2",
+              "muted": false,
+              "disabled": false,
+              "locked": false,
+              "parentTrackId": "storyboard-1"
+            },
+            {
+              "id": "3fd8d67a-53d3-414c-a1e5-ce6731bb4e72",
+              "kind": "reference",
+              "name": "参考视频 2",
+              "muted": false,
+              "disabled": false,
+              "locked": false,
+              "parentTrackId": "storyboard-1"
+            }
+          ],
+          "clips": [
+            {
+              "id": "demo-clip-coast",
+              "trackId": "video-1",
+              "assetId": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+              "start": 0,
+              "sourceStart": 12,
+              "duration": 150,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 21,
+              "fadeOut": 0
+            },
+            {
+              "id": "demo-clip-traveler-a",
+              "trackId": "video-1",
+              "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+              "start": 150,
+              "sourceStart": 15,
+              "duration": 72,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "demo-clip-traveler-b",
+              "trackId": "video-1",
+              "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+              "start": 222,
+              "sourceStart": 87,
+              "duration": 78,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "demo-clip-surf",
+              "trackId": "video-1",
+              "assetId": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+              "start": 300,
+              "sourceStart": 15,
+              "duration": 150,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 33
+            },
+            {
+              "id": "demo-clip-ambience",
+              "trackId": "audio-1",
+              "assetId": "fc795a5a-8b32-4fc1-b112-8a8005e24d06",
+              "start": 0,
+              "sourceStart": 12,
+              "duration": 450,
+              "volume": 0.82,
+              "caption": "",
+              "fadeIn": 19,
+              "fadeOut": 41
+            },
+            {
+              "id": "demo-clip-music",
+              "trackId": "demo-music",
+              "assetId": "50d02462-e8e3-4eb3-ad41-7e4456149fc5",
+              "start": 27,
+              "sourceStart": 0,
+              "duration": 423,
+              "volume": 0.56,
+              "caption": "",
+              "fadeIn": 42,
+              "fadeOut": 54
+            },
+            {
+              "id": "demo-clip-subtitle-intro",
+              "trackId": "captions-1",
+              "assetId": null,
+              "start": 28,
+              "sourceStart": 0,
+              "duration": 91,
+              "volume": 1,
+              "caption": "沿岸的风",
+              "fadeIn": 10,
+              "fadeOut": 14
+            },
+            {
+              "id": "demo-clip-subtitle-traveler",
+              "trackId": "captions-1",
+              "assetId": null,
+              "start": 166,
+              "sourceStart": 0,
+              "duration": 116,
+              "volume": 1,
+              "caption": "风从海上来",
+              "fadeIn": 8,
+              "fadeOut": 14
+            },
+            {
+              "id": "demo-clip-subtitle-surf",
+              "trackId": "captions-1",
+              "assetId": null,
+              "start": 321,
+              "sourceStart": 0,
+              "duration": 106,
+              "volume": 1,
+              "caption": "把脚步留给浪声",
+              "fadeIn": 8,
+              "fadeOut": 20
+            },
+            {
+              "id": "c9820512-5c0b-43f5-83dd-d9c788d6b7e5",
+              "trackId": "a26a2931-fd6c-4581-b1c8-96d3489ec764",
+              "assetId": "bc067d1b-50d2-45e7-b805-b3a2c4683ac1",
+              "start": 0,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-coast",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "788807fc-5e7f-4f8d-b0ea-7271efc7161f",
+              "trackId": "cc97d0ae-8695-4da7-bb49-9af271595a19",
+              "assetId": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+              "start": 0,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-coast",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "668dd8d3-d246-4af5-b328-50bb80a73937",
+              "trackId": "3a82c281-d103-46bb-ad60-4ed106ff441c",
+              "assetId": "59e2576d-1d30-4c06-9466-1eecd521839e",
+              "start": 144,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-traveler",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "dc5b3112-b72e-4384-a841-d302d7bbf9de",
+              "trackId": "3fd8d67a-53d3-414c-a1e5-ce6731bb4e72",
+              "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+              "start": 144,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-traveler",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "1a9818a5-45d3-4cf0-839f-2bc4f3821c40",
+              "trackId": "a26a2931-fd6c-4581-b1c8-96d3489ec764",
+              "assetId": "be435e3a-71a3-4fbe-a0cc-33631af3dd82",
+              "start": 299,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-surf",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "1de3af34-2ca1-4b2a-b971-c915af89d4ac",
+              "trackId": "cc97d0ae-8695-4da7-bb49-9af271595a19",
+              "assetId": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+              "start": 299,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-surf",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "203687d3-7ec5-4ca4-9fa2-32d6f580ab44",
+      "name": "功能演示定稿",
+      "at": "2026-12-02T09:16:55.555Z",
+      "composition": {
+        "title": "沿岸的风",
+        "brief": "15 秒海岸短片。以海岸远景、旅人望海和礁石浪花组成三个镜头，演示人设引用、分镜到剪辑、多音轨、字幕、裁切分割、淡入淡出和导出。",
+        "people": [
+          {
+            "id": "demo-traveler",
+            "name": "旅人",
+            "description": "独自走在海崖小路上的徒步者。短黑发，深青色防风外套，背炭灰色背包。镜头间沿用相同衣着和海岸阴天色调。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Medium close portrait of a fictional adult East Asian male hiker with short dark windswept hair, clean shaven, in a weathered dark muted teal hiking windbreaker and charcoal backpack. Shown in three-quarter profile from chest up, off-center left, facing right and looking out to sea. Both eyes not necessarily visible. Behind him rocky coast and low horizon softly out of focus. Natural unretouched face, no accessories, no logo. This frame doubles as the character reference.",
+            "imageAssetId": "59e2576d-1d30-4c06-9466-1eecd521839e"
+          }
+        ],
+        "shots": [
+          {
+            "id": "demo-shot-coast",
+            "trackId": "storyboard-1",
+            "start": 0,
+            "duration": 150,
+            "title": "海岸远景",
+            "description": "沿着海崖小路向远处看，潮水拍进岩湾。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Wide establishing shot from a high coastal footpath. Jagged dark green headlands start at frame left and lead towards a distant promontory under a broad layered cloud cover. White surf and a muted blue-gray sea occupy the right half. A tiny dark trail and tufts of wind-tossed grass on the near bluff at lower left. No people. Strong depth from foreground grass to headland to horizon.",
+            "motionPrompt": "从高处缓慢向前推，略向海面移动。",
+            "personIds": []
+          },
+          {
+            "id": "demo-shot-traveler",
+            "trackId": "storyboard-1",
+            "start": 150,
+            "duration": 150,
+            "title": "旅人望海",
+            "description": "旅人停在风口，望向海平线。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Medium close portrait of a fictional adult East Asian male hiker with short dark windswept hair, clean shaven, in a weathered dark muted teal hiking windbreaker and charcoal backpack. Shown in three-quarter profile from chest up, off-center left, facing right and looking out to sea. Both eyes not necessarily visible. Behind him rocky coast and low horizon softly out of focus. Natural unretouched face, no accessories, no logo. This frame doubles as the character reference.",
+            "motionPrompt": "轻推人物侧脸，保留右侧海面的留白。",
+            "personIds": [
+              "demo-traveler"
+            ]
+          },
+          {
+            "id": "demo-shot-surf",
+            "trackId": "storyboard-1",
+            "start": 300,
+            "duration": 150,
+            "title": "浪花落岸",
+            "description": "切到礁石和白色浪花，最后淡出。",
+            "prompt": "Photorealistic frame from an original quiet short film on an Atlantic rocky headland in late autumn. Calm cinematic realism, soft overcast late afternoon, brushed steel blue ocean, slate cloud cover, muted green and olive grass, teal accents, natural subtle color grade, gentle 35mm film grain. Widescreen 16:9 edge-to-edge. Horizons level, safe framing for a 7% moving crop. No text, logos, graphics, split panels or borders. Observational low medium-wide shot from a rocky coastal ledge. White sea foam occupies the lower two thirds, dark slate rock outcrops catch waves foreground left and right, cool gray blue sea and distant low headland across the upper third. Distinct white foam ribbons and delicate atmospheric detail, quiet but powerful. No people. Leave margin around the most visible wave crest for camera motion.",
+            "motionPrompt": "从浪花近处缓慢拉远，露出两侧礁石。",
+            "personIds": []
+          }
+        ],
+        "timeline": {
+          "tracks": [
+            {
+              "id": "storyboard-1",
+              "kind": "storyboard",
+              "name": "分镜",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "video-1",
+              "kind": "video",
+              "name": "V1",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "audio-1",
+              "kind": "audio",
+              "name": "海浪",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "demo-music",
+              "kind": "audio",
+              "name": "配乐",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "captions-1",
+              "kind": "captions",
+              "name": "字幕",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "c792ac9b-3f39-4167-ab64-4bd9a84e8fd2",
+              "kind": "reference",
+              "name": "参考图",
+              "muted": false,
+              "disabled": false,
+              "locked": false,
+              "parentTrackId": "storyboard-1"
+            },
+            {
+              "id": "3643dc72-fb0c-4784-b281-572d7522b0c7",
+              "kind": "reference",
+              "name": "参考视频",
+              "muted": false,
+              "disabled": false,
+              "locked": false,
+              "parentTrackId": "storyboard-1"
+            }
+          ],
+          "clips": [
+            {
+              "id": "demo-clip-coast",
+              "trackId": "video-1",
+              "assetId": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+              "start": 0,
+              "sourceStart": 12,
+              "duration": 150,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 21,
+              "fadeOut": 0
+            },
+            {
+              "id": "demo-clip-traveler-a",
+              "trackId": "video-1",
+              "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+              "start": 150,
+              "sourceStart": 15,
+              "duration": 72,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "demo-clip-traveler-b",
+              "trackId": "video-1",
+              "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+              "start": 222,
+              "sourceStart": 87,
+              "duration": 78,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "demo-clip-surf",
+              "trackId": "video-1",
+              "assetId": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+              "start": 300,
+              "sourceStart": 15,
+              "duration": 150,
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 33
+            },
+            {
+              "id": "demo-clip-ambience",
+              "trackId": "audio-1",
+              "assetId": "fc795a5a-8b32-4fc1-b112-8a8005e24d06",
+              "start": 0,
+              "sourceStart": 12,
+              "duration": 450,
+              "volume": 0.82,
+              "caption": "",
+              "fadeIn": 19,
+              "fadeOut": 41
+            },
+            {
+              "id": "demo-clip-music",
+              "trackId": "demo-music",
+              "assetId": "50d02462-e8e3-4eb3-ad41-7e4456149fc5",
+              "start": 27,
+              "sourceStart": 0,
+              "duration": 423,
+              "volume": 0.56,
+              "caption": "",
+              "fadeIn": 42,
+              "fadeOut": 54
+            },
+            {
+              "id": "demo-clip-subtitle-intro",
+              "trackId": "captions-1",
+              "assetId": null,
+              "start": 28,
+              "sourceStart": 0,
+              "duration": 91,
+              "volume": 1,
+              "caption": "沿岸的风",
+              "fadeIn": 10,
+              "fadeOut": 14
+            },
+            {
+              "id": "demo-clip-subtitle-traveler",
+              "trackId": "captions-1",
+              "assetId": null,
+              "start": 166,
+              "sourceStart": 0,
+              "duration": 116,
+              "volume": 1,
+              "caption": "风从海上来",
+              "fadeIn": 8,
+              "fadeOut": 14
+            },
+            {
+              "id": "demo-clip-subtitle-surf",
+              "trackId": "captions-1",
+              "assetId": null,
+              "start": 321,
+              "sourceStart": 0,
+              "duration": 106,
+              "volume": 1,
+              "caption": "把脚步留给浪声",
+              "fadeIn": 8,
+              "fadeOut": 20
+            },
+            {
+              "id": "2a053dd9-57c6-459c-8501-91fb79f04b32",
+              "trackId": "c792ac9b-3f39-4167-ab64-4bd9a84e8fd2",
+              "assetId": "bc067d1b-50d2-45e7-b805-b3a2c4683ac1",
+              "start": 0,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-coast",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "20dd0bd6-c8ff-409c-9f18-02afed8d72e2",
+              "trackId": "3643dc72-fb0c-4784-b281-572d7522b0c7",
+              "assetId": "2bc32328-6e44-40b4-85fd-cffe1d9b4f66",
+              "start": 0,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-coast",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "0023901b-d4ef-45ce-8cc8-8fa87d921ffe",
+              "trackId": "c792ac9b-3f39-4167-ab64-4bd9a84e8fd2",
+              "assetId": "59e2576d-1d30-4c06-9466-1eecd521839e",
+              "start": 150,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-traveler",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "d61185fe-6871-48bc-924b-bf80522107c5",
+              "trackId": "3643dc72-fb0c-4784-b281-572d7522b0c7",
+              "assetId": "e5f95ea5-8f42-40a6-bb9b-f77040e42fa5",
+              "start": 150,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-traveler",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "8f715e4c-cac8-4849-915d-5427782ddffd",
+              "trackId": "c792ac9b-3f39-4167-ab64-4bd9a84e8fd2",
+              "assetId": "be435e3a-71a3-4fbe-a0cc-33631af3dd82",
+              "start": 300,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-surf",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            },
+            {
+              "id": "4236481a-d876-4187-a487-979a4227142e",
+              "trackId": "3643dc72-fb0c-4784-b281-572d7522b0c7",
+              "assetId": "a24be6ed-3d4c-4031-a539-25a0c324471a",
+              "start": 300,
+              "sourceStart": 0,
+              "duration": 150,
+              "shotId": "demo-shot-surf",
+              "volume": 1,
+              "caption": "",
+              "fadeIn": 0,
+              "fadeOut": 0
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "40aab474-8dce-4951-a1e6-9be849fd2a79",
+      "name": "演示制作前",
+      "at": "2026-12-02T09:16:55.551Z",
+      "composition": {
+        "title": "video-sample",
+        "brief": "",
+        "people": [],
+        "shots": [],
+        "timeline": {
+          "tracks": [
+            {
+              "id": "storyboard-1",
+              "kind": "storyboard",
+              "name": "分镜",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "video-1",
+              "kind": "video",
+              "name": "V1",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "audio-1",
+              "kind": "audio",
+              "name": "A1",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            },
+            {
+              "id": "captions-1",
+              "kind": "captions",
+              "name": "字幕",
+              "muted": false,
+              "disabled": false,
+              "locked": false
+            }
+          ],
+          "clips": []
+        }
+      }
+    }
+  ],
+  "settings": {
+    "comfyUrl": "http://127.0.0.1:8188",
+    "workflows": {
+      "person": {
+        "graph": "",
+        "bindings": []
+      },
+      "frame": {
+        "graph": "",
+        "bindings": []
+      },
+      "video": {
+        "graph": "",
+        "bindings": []
+      }
+    }
+  }
+}

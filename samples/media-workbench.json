@@ -1,0 +1,66 @@
+{
+  "format": 1,
+  "revision": 4,
+  "composition": {
+    "title": "samples",
+    "brief": "",
+    "people": [
+      {
+        "id": "03edc9b0-eff1-4955-8c17-d36fc4ae41e9",
+        "name": "人物 1",
+        "description": "",
+        "prompt": "",
+        "imageAssetId": null
+      }
+    ],
+    "shots": [],
+    "timeline": {
+      "tracks": [
+        {
+          "id": "video-1",
+          "kind": "video",
+          "name": "V1",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "audio-1",
+          "kind": "audio",
+          "name": "A1",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        },
+        {
+          "id": "0jkjd3ff",
+          "kind": "captions",
+          "name": "字幕 1",
+          "muted": false,
+          "disabled": false,
+          "locked": false
+        }
+      ],
+      "clips": []
+    }
+  },
+  "assets": [],
+  "versions": [],
+  "settings": {
+    "comfyUrl": "http://127.0.0.1:8188",
+    "workflows": {
+      "person": {
+        "graph": "",
+        "bindings": []
+      },
+      "frame": {
+        "graph": "",
+        "bindings": []
+      },
+      "video": {
+        "graph": "",
+        "bindings": []
+      }
+    }
+  }
+}
