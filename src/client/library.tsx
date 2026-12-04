@@ -1,9 +1,11 @@
 import { IconCheckboxTick, IconFilterStroked, IconImage, IconImport, IconShareStroked, IconUser, IconUserAdd } from "@douyinfe/semi-icons";
-import { Button, Dropdown, Empty, RadioGroup, Space, Typography, Upload } from "@douyinfe/semi-ui";
-import { useEffect, useState } from "react";
+import { Button, Dropdown, Empty, RadioGroup, Space, Tag, Typography, Upload } from "@douyinfe/semi-ui";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
 import { MediaKind, Operation } from "../shared/project";
-import type { Asset, Person, WorkspaceView } from "../shared/project";
+import type { Person, SharedAsset, WorkspaceView } from "../shared/project";
 import { ContextKind, contextTarget } from "./ai-context";
+import { useCtrlWheelZoom } from "./ctrl-wheel-zoom";
 import { ActionHint, IconAction } from "./icon-action";
 import { MediaThumbnail } from "./media-thumbnail";
 import { MEDIA_ACCEPT, MEDIA_DRAG_TYPE, MEDIA_LABEL, SelectionKind } from "./project-edit";
@@ -14,15 +16,26 @@ const Catalog = { Media: "media", Shared: "shared", People: "people" } as const;
 type Catalog = (typeof Catalog)[keyof typeof Catalog];
 const MEDIA_FILTERS = [{ label: "全部类型", value: undefined },
   ...Object.values(MediaKind).map((value) => ({ label: MEDIA_LABEL[value], value }))];
+const THUMBNAIL_SIZE = { min: 64, initial: 132, max: 256 } as const;
+const THUMBNAIL_SIZE_KEY = "media-workbench:library-thumbnail-size";
 
-export function Library({ workspace, selection, select, edit, onImport, inserting, onInsert, sharedAssets, onUseShared, onDragAsset }: {
+export function Library({ workspace, selection, select, edit, onImport, inserting, onInsert, sharedAssets, onDragAsset }: {
   workspace: WorkspaceView; selection: Selection; select: (value: Selection) => void; edit: Edit;
   onImport: (files: File[]) => void; inserting: boolean; onInsert: (assetId: string) => void;
-  sharedAssets: Asset[]; onUseShared: (id: string) => void;
+  sharedAssets: SharedAsset[];
   onDragAsset: (assetId?: string) => void;
 }) {
+  const panel = useRef<HTMLElement>(null);
   const [catalog, setCatalog] = useState<Catalog>(Catalog.Media);
   const [filter, setFilter] = useState<MediaKind>();
+  const [thumbnailSize, setThumbnailSize] = useState(() => {
+    const size = Number(localStorage.getItem(THUMBNAIL_SIZE_KEY));
+    return size >= THUMBNAIL_SIZE.min && size <= THUMBNAIL_SIZE.max ? size : THUMBNAIL_SIZE.initial;
+  });
+  useCtrlWheelZoom(panel, (scale) => {
+    setThumbnailSize((size) => Math.max(THUMBNAIL_SIZE.min, Math.min(THUMBNAIL_SIZE.max, size * scale)));
+  });
+  useEffect(() => localStorage.setItem(THUMBNAIL_SIZE_KEY, String(thumbnailSize)), [thumbnailSize]);
   const isMedia = catalog === Catalog.Media;
   const media = isMedia ? workspace.assets : sharedAssets;
   const assets = filter ? media.filter((asset) => asset.kind === filter) : media;
@@ -30,7 +43,9 @@ export function Library({ workspace, selection, select, edit, onImport, insertin
   useEffect(() => {
     if (selection.kind === SelectionKind.Person) setCatalog(Catalog.People);
     if (selection.kind === SelectionKind.Asset) setCatalog(Catalog.Media);
+    if (selection.kind === SelectionKind.SharedAsset) setCatalog(Catalog.Shared);
   }, [selection]);
+  const assetSelection = isMedia ? SelectionKind.Asset : SelectionKind.SharedAsset;
 
   function addPerson() {
     const person: Person = {
@@ -40,13 +55,14 @@ export function Library({ workspace, selection, select, edit, onImport, insertin
       .then(() => select({ kind: SelectionKind.Person, id: person.id })).catch(() => {});
   }
 
-  return <section className="panel library" aria-label="素材库" {...contextTarget(ContextKind.Library, catalog)}>
+  return <section ref={panel} className="panel library" aria-label="素材库"
+    style={{ "--library-thumbnail-size": `${thumbnailSize}px` } as CSSProperties} {...contextTarget(ContextKind.Library, catalog)}>
     <div className="library-toolbar">
       <RadioGroup aria-label="素材库分类" type="button" buttonSize="small" direction="horizontal" value={catalog}
         onChange={(event) => setCatalog(event.target.value as Catalog)} options={[
           { label: <Space spacing={4}><IconImage aria-hidden />工程</Space>, value: Catalog.Media },
           { label: <Space spacing={4}><IconShareStroked aria-hidden />共享</Space>, value: Catalog.Shared },
-          { label: <Space spacing={5}><IconUser aria-hidden />人设</Space>, value: Catalog.People },
+          { label: <Space spacing={5}><IconUser aria-hidden />设定</Space>, value: Catalog.People },
         ]} />
       <Space spacing={3}>
         {catalog !== Catalog.People ? <>
@@ -64,7 +80,7 @@ export function Library({ workspace, selection, select, edit, onImport, insertin
             multiple disabled={inserting} onFileChange={(files) => { if (files.length) onImport(files); }}>
             <IconAction size="small" label="导入素材" position="bottom" icon={<IconImport />} loading={inserting} />
           </Upload>}
-        </> : <IconAction size="small" label="新增人设" position="bottom" icon={<IconUserAdd />} onClick={addPerson} />}
+        </> : <IconAction size="small" label="新增角色设定" position="bottom" icon={<IconUserAdd />} onClick={addPerson} />}
       </Space>
     </div>
     {catalog !== Catalog.People ?
@@ -78,10 +94,9 @@ export function Library({ workspace, selection, select, edit, onImport, insertin
       }}>
         {assets.length ? <div className="library-grid">
           {assets.map((asset) => <Button key={asset.id} type="tertiary" theme="borderless"
-            {...contextTarget(isMedia ? ContextKind.Asset : ContextKind.SharedAsset, asset.id)}
-            className="library-tile" aria-pressed={isMedia ? selection.kind === SelectionKind.Asset && selection.id === asset.id : undefined}
-            aria-label={isMedia ? undefined : `加入工程 · ${asset.name}`}
-            onClick={() => isMedia ? select({ kind: SelectionKind.Asset, id: asset.id }) : onUseShared(asset.id)}
+            {...contextTarget(assetSelection, asset.id)}
+            className="library-tile" aria-pressed={selection.kind === assetSelection && selection.id === asset.id}
+            onClick={() => select({ kind: assetSelection, id: asset.id })}
             onDoubleClick={isMedia ? () => onInsert(asset.id) : undefined} draggable={isMedia}
             onDragStart={(event) => {
               if (!isMedia) return;
@@ -89,7 +104,10 @@ export function Library({ workspace, selection, select, edit, onImport, insertin
               event.dataTransfer.effectAllowed = "copy";
               onDragAsset(asset.id);
             }} onDragEnd={() => onDragAsset()}>
-            <span className="library-thumbnail"><MediaThumbnail workspace={isMedia ? workspace : undefined} asset={asset} /></span>
+            <span className="library-thumbnail">
+              <MediaThumbnail workspace={isMedia ? workspace : undefined} asset={asset} />
+              {isMedia && "sharedId" in asset && <Tag className="library-shared-tag" size="small" type="solid" color="blue">共享</Tag>}
+            </span>
             <Text size="small" className="library-name" ellipsis={{ showTooltip: true }}>{asset.name}</Text>
           </Button>)}
         </div> : <Empty className="panel-empty" image={<IconImage size="extra-large" />}
@@ -109,7 +127,7 @@ export function Library({ workspace, selection, select, edit, onImport, insertin
               <Text size="small" className="library-name" ellipsis={{ showTooltip: true }}>{person.name}</Text>
             </Button>;
           })}
-        </div> : <Empty className="panel-empty" image={<IconUser size="extra-large" />} description="暂无人设" />}
+        </div> : <Empty className="panel-empty" image={<IconUser size="extra-large" />} description="暂无设定" />}
       </div>}
   </section>;
 }

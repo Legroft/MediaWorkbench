@@ -1,8 +1,8 @@
-import { IconDelete, IconImage, IconLayers, IconPlus, IconSetting, IconShareStroked, IconVideo } from "@douyinfe/semi-icons";
+import { IconDelete, IconImage, IconLayers, IconPlus, IconSetting, IconShareStroked, IconSidebar, IconVideo } from "@douyinfe/semi-icons";
 import { Button, Dropdown, Empty, Input, InputNumber, Modal, Select, Slider, Space, Switch, TextArea, Typography } from "@douyinfe/semi-ui";
 import { useEffect, useId, useState } from "react";
-import { FPS, MediaKind, Operation, TrackKind, WORKFLOW_LABEL, WorkflowKind } from "../shared/project";
-import type { Asset, Clip, GenerationRequest, Person, Shot, Track, WorkspaceView } from "../shared/project";
+import { clipFitsSource, compositionAssetIds, FPS, MediaKind, Operation, TrackKind, WORKFLOW_LABEL, WorkflowKind } from "../shared/project";
+import type { Asset, Clip, GenerationRequest, Person, SharedAsset, Shot, Track, WorkspaceView } from "../shared/project";
 import { shotAssets } from "../shared/references";
 import { contextTarget } from "./ai-context";
 import { acceptsAsset, fitFades, framesToSeconds, linkReferenceClip, MEDIA_LABEL, secondsToFrames, SelectionKind, TRACK_LABEL } from "./project-edit";
@@ -12,6 +12,12 @@ import { MediaThumbnail } from "./media-thumbnail";
 
 const { Text } = Typography;
 type Generate = (input: GenerationRequest) => void;
+export interface SharedAssetActions {
+  publish: (id: string) => void;
+  add: (id: string) => void;
+  unlist: (id: string) => Promise<void>;
+  remove: (id: string) => Promise<void>;
+}
 
 function TextField({ label, value, onCommit, multiline, required, placeholder }: {
   label: string; value: string; onCommit: (value: string) => void; multiline?: boolean; required?: boolean; placeholder?: string;
@@ -79,8 +85,8 @@ function VolumeField({ volume, disabled, onCommit }: {
   </div>;
 }
 
-function confirmDelete(title: string, content: string, onOk: () => Promise<void>) {
-  Modal.confirm({ title, content, okText: "删除", okButtonProps: { type: "danger" }, onOk: () => onOk().catch(() => {}) });
+function confirmDelete(title: string, content: string, onOk: () => Promise<void>, okText = "删除") {
+  Modal.confirm({ title, content, okText, okButtonProps: { type: "danger" }, onOk: () => onOk().catch(() => {}) });
 }
 
 function GenerationButton({ workspace, kind, id, processing, generate, onWorkflow, label, images = [] }: {
@@ -122,11 +128,19 @@ function ShotMediaPicker({ assets, add, disabled }: {
   </div>;
 }
 
-export function Inspector({ workspace, selection, edit, rename, onInsert, onWorkflow, onGenerate, onShare, onAddReferences, processing, close }: {
+export function InspectorHeader({ collapsed, toggle }: { collapsed: boolean; toggle: () => void }) {
+  return <div className="inspector-header">
+    <IconAction label={collapsed ? "显示属性栏" : "隐藏属性栏"} icon={<IconSidebar />} size="small"
+      aria-expanded={!collapsed} onClick={toggle} />
+  </div>;
+}
+
+export function Inspector({ workspace, selection, edit, rename, onInsert, onWorkflow, onGenerate, sharedAsset, sharedActions,
+  onAddReferences, processing, toggle, close }: {
   workspace: WorkspaceView; selection: Selection; edit: Edit; rename: (id: string, name: string) => void;
   onInsert: (id: string, options?: InsertOptions) => void;
-  onWorkflow: (kind: WorkflowKind) => void; onGenerate: Generate; processing: boolean; close: () => void;
-  onShare: (id: string) => void; onAddReferences: (shotId: string, assetIds: string[]) => Promise<void>;
+  onWorkflow: (kind: WorkflowKind) => void; onGenerate: Generate; processing: boolean; toggle: () => void; close: () => void;
+  sharedAsset?: SharedAsset; sharedActions: SharedAssetActions; onAddReferences: (shotId: string, assetIds: string[]) => Promise<void>;
 }) {
   const { assets, composition } = workspace;
   const { people, shots, timeline } = composition;
@@ -171,12 +185,15 @@ export function Inspector({ workspace, selection, edit, rename, onInsert, onWork
   const shotImages = shotMedia.filter(({ kind }) => kind === MediaKind.Image);
   const shotPreview = shotMedia[0];
   const inspectorLabel = {
-    project: "属性栏", asset: "素材属性", person: "人设属性", shot: "分镜属性", clip: "片段属性", track: "轨道属性",
+    project: "属性栏", asset: "素材属性", sharedAsset: "共享素材属性", person: "人设属性", shot: "分镜属性", clip: "片段属性", track: "轨道属性",
   }[selection.kind];
 
   return <aside className="panel inspector" aria-label={inspectorLabel} {...contextTarget(selection.kind, id)}>
+    <InspectorHeader collapsed={false} toggle={toggle} />
     <div className="inspector-body" key={`${selection.kind}:${id ?? ""}`}>
-      {asset ? <AssetProperties asset={asset} assets={assets} rename={rename} insert={onInsert} share={onShare} /> : person ? <>
+      {sharedAsset ? <SharedAssetProperties asset={sharedAsset} assets={assets} actions={sharedActions} /> :
+        asset ? <AssetProperties asset={asset} assets={assets} rename={rename} insert={onInsert} sharedActions={sharedActions}
+          referenceInUse={"sharedId" in asset && compositionAssetIds(composition).has(asset.id)} /> : person ? <>
         <TextField label="名称" value={person.name} required onCommit={(name) => patchPerson({ name })} />
         <FieldSelect label="参考图" value={person.imageAssetId} items={forKind(MediaKind.Image)} onChange={(imageAssetId) => patchPerson({ imageAssetId })} />
         <TextField label="人物设定" value={person.description} multiline onCommit={(description) => patchPerson({ description })} />
@@ -220,7 +237,8 @@ export function Inspector({ workspace, selection, edit, rename, onInsert, onWork
             volume: clip.volume, fadeIn: clip.fadeIn, fadeOut: clip.fadeOut })} />}
         {clipAsset?.generation && <GenerationProperties asset={clipAsset} assets={assets} />}
         <FieldSelect label="轨道" value={clip.trackId} items={timeline.tracks.filter((item) => item.id === clip.trackId ||
-          (clipAsset ? acceptsAsset(item, clipAsset) : item.kind === TrackKind.Captions && !item.locked && !item.disabled))
+          (clipAsset ? acceptsAsset(item, clipAsset) && clipFitsSource(clip, clipAsset, item.kind) :
+            item.kind === TrackKind.Captions && !item.locked && !item.disabled))
           .map(({ id, name }) => ({ value: id, label: name }))} disabled={clipTrack.locked}
           onChange={(trackId) => { if (trackId) patchClip({ trackId }); }} />
         <div className="field-pair">
@@ -257,21 +275,49 @@ export function Inspector({ workspace, selection, edit, rename, onInsert, onWork
   </aside>;
 }
 
-function AssetProperties({ asset, assets, rename, insert, share }: {
-  asset: Asset; assets: Asset[]; rename: (id: string, name: string) => void; insert: (id: string) => void; share: (id: string) => void;
+function AssetProperties({ asset, assets, rename, insert, sharedActions, referenceInUse }: {
+  asset: Asset; assets: Asset[]; rename: (id: string, name: string) => void; insert: (id: string) => void;
+  sharedActions: SharedAssetActions; referenceInUse: boolean;
 }) {
   return <>
     <TextField label="素材名称" value={asset.name} required onCommit={(name) => rename(asset.id, name)} />
+    <AssetDetails asset={asset} />
+    <Space spacing={6}>
+      <IconAction label="加入剪辑" theme="light" icon={<IconPlus />} onClick={() => insert(asset.id)} />
+      {"sharedId" in asset ? <IconAction type="danger" label="移出工程" icon={<IconDelete />}
+        disabled={referenceInUse} hint={referenceInUse ? "请先解除时间线或角色设定中的引用" : undefined}
+        onClick={() => confirmDelete("移出工程", `从当前工程移出「${asset.name}」。共享素材及历史版本中的引用仍可使用。`,
+          () => sharedActions.remove(asset.id), "移出")} /> :
+        <IconAction label="加入共享素材" icon={<IconShareStroked />} onClick={() => sharedActions.publish(asset.id)} />}
+    </Space>
+    {asset.generation && <GenerationProperties asset={asset} assets={assets} />}
+  </>;
+}
+
+function SharedAssetProperties({ asset, assets, actions }: { asset: SharedAsset; assets: Asset[]; actions: SharedAssetActions }) {
+  const inProject = assets.some((item) => "sharedId" in item && item.sharedId === asset.sharedId);
+  return <>
+    <Text strong>{asset.name}</Text>
+    <Space spacing={6} wrap>
+      <Button size="small" theme="light" icon={<IconPlus aria-hidden />} disabled={inProject}
+        onClick={() => actions.add(asset.id)}>{inProject ? "已在工程中" : "添加到工程"}</Button>
+      <IconAction type="danger" label="移出共享区" icon={<IconDelete />}
+        onClick={() => confirmDelete("移出共享区", `「${asset.name}」将从共享区隐藏。已有工程引用仍可使用。`,
+          () => actions.unlist(asset.id), "移出")} />
+    </Space>
+    <AssetDetails asset={asset} />
+    {asset.generation && <GenerationProperties asset={asset} assets={assets} />}
+  </>;
+}
+
+function AssetDetails({ asset }: { asset: Asset }) {
+  return <>
+    {asset.notes && <TextArea aria-label="素材备注" value={asset.notes} readOnly autosize={{ minRows: 2, maxRows: 7 }} />}
     <dl className="asset-details">
       <dt>类型</dt><dd>{MEDIA_LABEL[asset.kind]}</dd>
       {asset.width > 0 && <><dt>分辨率</dt><dd>{asset.width} × {asset.height}</dd></>}
       {asset.duration > 0 && <><dt>时长</dt><dd>{(asset.duration / FPS).toFixed(2)} 秒</dd></>}
     </dl>
-    <Space spacing={6}>
-      <IconAction label="加入剪辑" theme="light" icon={<IconPlus />} onClick={() => insert(asset.id)} />
-      <IconAction label="加入共享素材" icon={<IconShareStroked />} onClick={() => share(asset.id)} />
-    </Space>
-    {asset.generation && <GenerationProperties asset={asset} assets={assets} />}
   </>;
 }
 

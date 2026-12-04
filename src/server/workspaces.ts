@@ -3,7 +3,7 @@ import { mkdir, readFile, realpath, rename, rm, stat, writeFile } from "node:fs/
 import { basename, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
-  DEFAULT_STORYBOARD_TRACK, PROJECT_FILE, PROJECT_FORMAT, TrackKind, applyOperations, documentSchema, transitionKey, validateComposition,
+  DEFAULT_STORYBOARD_TRACK, PROJECT_FILE, PROJECT_FORMAT, TrackKind, applyOperations, compositionAssetIds, documentSchema, transitionKey, validateComposition,
 } from "../shared/project";
 import type { Asset, EditRequest, ProjectDocument, Timeline, WorkspaceView } from "../shared/project";
 import { migrateProject } from "./project-migration";
@@ -134,6 +134,15 @@ export class Workspace {
       if (expectedVersion) ensureVersion(version, expectedVersion);
       const before = serialize(draft);
       mutate(draft);
+      if (draft.archivedSharedAssets?.length) {
+        // 历史版本和撤销只保存剪辑。恢复引用时按原 ID 把对应素材带回工程素材库。
+        const referenced = compositionAssetIds(draft.composition);
+        const restored = draft.archivedSharedAssets.filter(({ id }) => referenced.has(id));
+        if (restored.length) {
+          draft.assets.push(...restored);
+          draft.archivedSharedAssets = draft.archivedSharedAssets.filter(({ id }) => !referenced.has(id));
+        }
+      }
       const content = serialize(draft);
       if (before === content) return this.toView(draft, version);
       validateComposition(draft.composition, draft.assets);
@@ -144,6 +153,21 @@ export class Workspace {
     });
     this.writes = write.catch(() => {});
     return write;
+  }
+
+  /** 从当前工程素材库移除共享引用，保留历史版本恢复时所需的 ID。 */
+  removeSharedReference(id: string, expectedVersion: string): Promise<WorkspaceView> {
+    return this.update((draft) => {
+      const asset = draft.assets.find((item) => item.id === id);
+      if (!asset) throw new RequestError("找不到素材", 404);
+      if (!("sharedId" in asset)) throw new RequestError("请选择工程中的共享素材");
+      if (compositionAssetIds(draft.composition).has(id)) {
+        throw new RequestError("请先解除时间线或角色设定中的素材引用", 409);
+      }
+      draft.assets = draft.assets.filter((item) => item.id !== id);
+      (draft.archivedSharedAssets ??= []).push(asset);
+      draft.revision += 1;
+    }, expectedVersion);
   }
 
   apply({ fileVersion: expected, operations, checkpoint }: EditRequest): Promise<WorkspaceView> {

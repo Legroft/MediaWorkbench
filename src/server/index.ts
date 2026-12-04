@@ -6,6 +6,7 @@ import express from "express";
 import type { ErrorRequestHandler } from "express";
 import multer from "multer";
 import { z } from "zod";
+import { exportOptionsSchema } from "../shared/export";
 import { documentSchema, editRequestSchema, fileVersionSchema, generationRequestSchema, generationSchema, settingsSchema, workbenchSettingsChangeSchema } from "../shared/project";
 import { generate, testComfy, validateSettings } from "./comfy";
 import { pickProjectFolder } from "./folder-picker";
@@ -26,7 +27,10 @@ interface Job {
   error?: string;
 }
 
-const port = Number(process.env.WORKBENCH_PORT || 4381);
+const ports = [...new Set(z.array(z.coerce.number().int().min(1).max(65535)).parse([
+  process.env.WORKBENCH_PORT || "4381",
+  ...(process.env.WORKBENCH_PORT_ALIASES ?? "").split(",").map((value) => value.trim()).filter(Boolean),
+]))];
 const dist = fileURLToPath(new URL("../../dist/", import.meta.url));
 const uploads = join(CACHE_DIR, "uploads");
 const app = express();
@@ -35,12 +39,12 @@ const workspaces = new WorkspaceStore((id) => sharedMedia.mediaPath(id));
 const jobs = new Map<string, Job>();
 await mkdir(uploads, { recursive: true });
 
-const hostValue = new Set([`127.0.0.1:${port}`, `localhost:${port}`]);
+const hosts = new Set(ports.flatMap((port) => [`127.0.0.1:${port}`, `localhost:${port}`]));
 app.disable("x-powered-by");
 app.use((request, response, next) => {
+  const host = request.get("host") ?? "";
   const origin = request.get("origin");
-  if (!hostValue.has(request.get("host") ?? "") ||
-      (origin && ![...hostValue].some((host) => origin === `http://${host}`)) ||
+  if (!hosts.has(host) || (origin && origin !== `http://${host}`) ||
       request.get("sec-fetch-site") === "cross-site") {
     response.status(403).json({ error: "工作台仅接受本机访问" });
     return;
@@ -94,7 +98,7 @@ app.get("/api/workspaces/:id/document", async (request, response) => {
 app.get("/api/schemas", (_request, response) => {
   response.json({
     project: z.toJSONSchema(documentSchema), edit: z.toJSONSchema(editRequestSchema),
-    workbenchSettings: z.toJSONSchema(workbenchSettingsChangeSchema),
+    workbenchSettings: z.toJSONSchema(workbenchSettingsChangeSchema), export: z.toJSONSchema(exportOptionsSchema),
   });
 });
 app.post("/api/workspaces/:id/edits", async (request, response) => {
@@ -152,13 +156,22 @@ app.patch("/api/workspaces/:id/assets/:asset", async (request, response) => {
     if (generation !== undefined) asset.generation = generation;
   }, fileVersion));
 });
+app.delete("/api/workspaces/:id/assets/:asset", async (request, response) => {
+  const { fileVersion } = z.strictObject({ fileVersion: fileVersionSchema }).parse(request.body);
+  const workspace = await workspaces.get(request.params.id);
+  response.json(await workspace.removeSharedReference(request.params.asset, fileVersion));
+});
 app.get("/api/shared-assets", async (_request, response) => { response.json(await sharedMedia.list()); });
 app.get("/api/shared-assets/:asset", async (request, response) => {
-  response.sendFile(await sharedMedia.mediaPath(request.params.asset), { dotfiles: "allow" });
+  response.sendFile(await sharedMedia.mediaPath(request.params.asset, true), { dotfiles: "allow" });
 });
 app.get("/api/shared-assets/:asset/preview", async (request, response) => {
   const asset = await sharedMedia.get(request.params.asset);
   response.sendFile(await mediaPreview(await sharedMedia.mediaPath(asset.sharedId), asset, false), { dotfiles: "allow" });
+});
+app.delete("/api/shared-assets/:asset", async (request, response) => {
+  await sharedMedia.unlist(request.params.asset);
+  response.json({ ok: true });
 });
 app.post("/api/workspaces/:id/assets/:asset/share", async (request, response) => {
   const workspace = await workspaces.get(request.params.id);
@@ -201,7 +214,8 @@ app.post("/api/workspaces/:id/comfy", async (request, response) => {
 
 app.post("/api/workspaces/:id/exports", async (request, response) => {
   const workspace = await workspaces.get(request.params.id);
-  response.status(202).json(startJob(workspace.id, "export", async () => ({ file: await exportTimeline(workspace) })));
+  const options = exportOptionsSchema.parse(request.body ?? {});
+  response.status(202).json(startJob(workspace.id, "export", async () => ({ file: await exportTimeline(workspace, options) })));
 });
 app.get("/api/workspaces/:id/exports/:file", async (request, response) => {
   const workspace = await workspaces.get(request.params.id);
@@ -240,11 +254,13 @@ const sendError: ErrorRequestHandler = (error, _request, response, next) => {
 };
 app.use(sendError);
 
-const server = app.listen(port, "127.0.0.1", () => {
+// 旧入口和新入口共享同一份工程写队列、共享目录和导出任务。
+const servers = ports.map((port) => app.listen(port, "127.0.0.1", (error) => {
+  if (error) throw error;
   console.log(`Media Workbench  http://127.0.0.1:${port}`);
-});
+}));
 for (const signal of ["SIGINT", "SIGTERM"] as const) {
   process.once(signal, () => {
-    server.close();
+    for (const server of servers) server.close();
   });
 }

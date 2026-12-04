@@ -1,0 +1,4 @@
+interface:
+  display_name: "动漫 OP / ED AI 转绘 · 媒体工作台"
+  short_description: "在媒体工作台按原片分镜与音乐节拍换角，制作关键帧、动态样片和成片"
+  default_prompt: "用 $anime-op-ed-redraw 根据我提供的 OP 或 ED 和人物参考，在媒体工作台做换角分镜和同步对照样片。"

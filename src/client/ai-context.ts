@@ -4,7 +4,7 @@ import { projectPath } from "./api";
 import { SelectionKind } from "./project-edit";
 
 export const ContextKind = {
-  ...SelectionKind, SharedAsset: "sharedAsset", RecentProject: "recentProject",
+  ...SelectionKind, RecentProject: "recentProject",
   Library: "library", Timeline: "timeline", Preview: "preview",
   Versions: "versions", Version: "version", Settings: "settings", Workflow: "workflow", Transition: "transition",
 } as const;
@@ -134,7 +134,8 @@ export function formatDetailedContext(origin: string, target: ContextTarget, wor
       const source = findAsset(asset?.generation?.referenceAssetId);
       data = { asset, source, clips: usages(targetId),
         people: people.filter((person) => person.imageAssetId === targetId).map(({ id, name }) => ({ id, name })) };
-      action = { media: inWorkspace("GET", `/assets/${targetId}`), updateAsset: inWorkspace("PATCH", `/assets/${targetId}`) };
+      action = { media: inWorkspace("GET", `/assets/${targetId}`), updateAsset: inWorkspace("PATCH", `/assets/${targetId}`),
+        removeReference: asset && "sharedId" in asset ? inWorkspace("DELETE", `/assets/${targetId}`) : undefined };
       break;
     }
     case ContextKind.SharedAsset: {
@@ -143,7 +144,7 @@ export function formatDetailedContext(origin: string, target: ContextTarget, wor
       const references = assets.filter((item) => "sharedId" in item && item.sharedId === sharedId);
       data = { asset, projectAssetIds: references.map((item) => item.id) };
       action = { sharedMedia: methodUrl("GET", `/api/shared-assets/${sharedId}`),
-        addReference: inWorkspace("POST", `/shared-assets/${sharedId}`) };
+        addReference: inWorkspace("POST", `/shared-assets/${sharedId}`), unlist: methodUrl("DELETE", `/api/shared-assets/${sharedId}`) };
       break;
     }
     case ContextKind.Person: {

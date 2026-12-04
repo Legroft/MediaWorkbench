@@ -11,7 +11,7 @@ import type { Workspace } from "./workspaces";
 
 const defaultDirectory = fileURLToPath(new URL("../../.workbench-shared/", import.meta.url));
 const entrySchema = z.strictObject({
-  asset: sharedAssetSchema, sourcePath: z.string().refine(isAbsolute), sha256: fileVersionSchema,
+  asset: sharedAssetSchema, sourcePath: z.string().refine(isAbsolute), sha256: fileVersionSchema, unlisted: z.boolean().optional(),
 });
 type CatalogEntry = z.infer<typeof entrySchema>;
 const idSchema = sharedAssetSchema.shape.sharedId;
@@ -36,42 +36,75 @@ export class SharedMedia {
   }
 
   async get(id: string): Promise<SharedAsset> {
-    return (await this.readEntry(id)).asset;
+    return (await this.listedEntry(id)).asset;
   }
 
-  async mediaPath(id: string): Promise<string> {
-    const entry = await this.readEntry(id);
+  async mediaPath(id: string, fromCatalog = false): Promise<string> {
+    const entry = await (fromCatalog ? this.listedEntry(id) : this.readEntry(id));
     return this.verifyOriginal(entry);
   }
 
   publish(workspace: Workspace, asset: Asset): Promise<SharedAsset> {
-    const write = this.writes.then(async () => {
-      if ("sharedId" in asset) return this.get(asset.sharedId);
+    return this.write(async () => {
+      if ("sharedId" in asset) return this.relist(await this.readEntry(asset.sharedId));
       const sourcePath = await workspace.mediaPath(asset);
       const sha256 = await this.fingerprint(sourcePath, asset.name);
       const id = createHash("sha256").update(JSON.stringify([pathKey(sourcePath), sha256])).digest("hex");
-      try { return await this.get(id); }
+      try { return await this.relist(await this.readEntry(id)); }
       catch (error) { if (!(error instanceof RequestError && error.status === 404)) throw error; }
       const { path: _originalProjectPath, ...metadata } = asset;
       const linked = { ...metadata, id, sharedId: id };
       await this.saveEntry(id, { asset: linked, sourcePath, sha256 });
       return linked;
     });
-    this.writes = write.catch(() => {});
-    return write;
   }
 
-  async addToProject(workspace: Workspace, id: string): Promise<{ workspace: WorkspaceView; assetId: string }> {
-    const entry = await this.readEntry(id);
-    const source = await this.verifyOriginal(entry);
-    let assetId: string = randomUUID();
-    const view = await workspace.update((document) => {
-      const existing = document.assets.find((asset) => "sharedId" in asset ? asset.sharedId === id
-        : pathKey(resolve(workspace.path, asset.path)) === pathKey(source));
-      if (existing) assetId = existing.id;
-      else document.assets.push({ ...entry.asset, id: assetId });
+  /** 从共享区撤下登记，已引用的工程和版本仍用原 ID 解析原件。 */
+  unlist(id: string): Promise<void> {
+    return this.write(async () => {
+      const entry = await this.readEntry(id);
+      if (!entry.unlisted) await this.saveEntry(id, { ...entry, unlisted: true });
     });
-    return { workspace: view, assetId };
+  }
+
+  addToProject(workspace: Workspace, id: string): Promise<{ workspace: WorkspaceView; assetId: string }> {
+    return this.write(async () => {
+      const entry = await this.listedEntry(id);
+      const source = await this.verifyOriginal(entry);
+      let assetId: string = randomUUID();
+      const view = await workspace.update((document) => {
+        const existing = document.assets.find((asset) => "sharedId" in asset ? asset.sharedId === id
+          : pathKey(resolve(workspace.path, asset.path)) === pathKey(source));
+        if (existing) {
+          assetId = existing.id;
+          return;
+        }
+        const archived = document.archivedSharedAssets?.find((asset) => asset.sharedId === id);
+        if (archived) {
+          assetId = archived.id;
+          document.archivedSharedAssets = document.archivedSharedAssets!.filter((asset) => asset.id !== assetId);
+        }
+        document.assets.push(archived ?? { ...entry.asset, id: assetId });
+      });
+      return { workspace: view, assetId };
+    });
+  }
+
+  private write<T>(action: () => Promise<T>): Promise<T> {
+    const pending = this.writes.then(action);
+    this.writes = pending.catch(() => {});
+    return pending;
+  }
+
+  private async listedEntry(id: string): Promise<CatalogEntry> {
+    const entry = await this.readEntry(id);
+    if (entry.unlisted) throw new RequestError("该素材已移出共享库", 404);
+    return entry;
+  }
+
+  private async relist(entry: CatalogEntry): Promise<SharedAsset> {
+    if (entry.unlisted) await this.saveEntry(entry.asset.id, { ...entry, unlisted: undefined });
+    return entry.asset;
   }
 
   private async readEntry(id: string): Promise<CatalogEntry> {
@@ -88,12 +121,10 @@ export class SharedMedia {
       if (parsed.data.asset.id !== id || parsed.data.asset.sharedId !== id) throw new RequestError("共享素材登记信息不一致", 409);
       return parsed.data;
     }
-    // 已发布的旧共享条目直接登记其现有文件，迁移只写元数据。
+    // 旧条目直接读取现有文件。下一次更新登记时才写入新结构，避免只读请求覆写撤下操作。
     const { path, ...asset } = projectAssetSchema.parse(value);
     const sourcePath = await this.originalPath(join(this.directory, basename(path)), asset.name);
-    const entry = { asset: { ...asset, id, sharedId: id }, sourcePath, sha256: await this.fingerprint(sourcePath, asset.name) };
-    await this.saveEntry(id, entry);
-    return entry;
+    return { asset: { ...asset, id, sharedId: id }, sourcePath, sha256: await this.fingerprint(sourcePath, asset.name) };
   }
 
   private async saveEntry(id: string, entry: CatalogEntry): Promise<void> {

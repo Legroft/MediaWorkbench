@@ -1,8 +1,8 @@
-import { DEFAULT_STORYBOARD_TRACK, FPS, isFree, MediaKind, Operation, TrackKind } from "../shared/project";
+import { DEFAULT_STORYBOARD_TRACK, FPS, isFree, MediaKind, Operation, supportsFinalFrameHold, TrackKind } from "../shared/project";
 import type { Asset, Clip, Composition, Shot, Timeline, Track, WorkspaceView } from "../shared/project";
 import { freeReferenceTrack, newReferenceTrack, shotAt } from "../shared/references";
 
-export const SelectionKind = { Project: "project", Asset: "asset", Person: "person", Shot: "shot", Clip: "clip", Track: "track" } as const;
+export const SelectionKind = { Project: "project", Asset: "asset", SharedAsset: "sharedAsset", Person: "person", Shot: "shot", Clip: "clip", Track: "track" } as const;
 export type Selection = { kind: typeof SelectionKind.Project } |
   { kind: Exclude<(typeof SelectionKind)[keyof typeof SelectionKind], typeof SelectionKind.Project>; id: string };
 export type Edit = (operations: Operation[] | ((latest: WorkspaceView) => Operation[])) => Promise<void>;
@@ -81,21 +81,22 @@ export type InsertOptions = Partial<Pick<Clip, "trackId" | "start" | "duration" 
 export function insertAsset(workspace: WorkspaceView, asset: Asset, options?: InsertOptions): { clip: Clip; operations: Operation[] } {
   const timeline = workspace.composition.timeline;
   const preferredKind = defaultMediaTrack(asset);
-  const sourceStart = options?.sourceStart ?? 0;
-  const remaining = asset.duration ? asset.duration - sourceStart : Infinity;
-  const duration = Math.min(remaining, options?.duration ?? assetClipDuration(asset));
   const id = crypto.randomUUID();
-  const createClip = (trackId: string): Clip => ({
-    id, trackId, assetId: asset.id,
-    start: options?.start ?? trackEnd(timeline, trackId), sourceStart, duration,
-    volume: options?.volume ?? 1, caption: "", fadeIn: options?.fadeIn ?? 0, fadeOut: options?.fadeOut ?? 0,
-  });
+  const createClip = (trackId: string, kind: TrackKind): Clip => {
+    const hold = supportsFinalFrameHold(asset, kind);
+    const sourceStart = asset.kind === MediaKind.Image ? 0 :
+      Math.min(Math.max(0, asset.duration - (hold ? 0 : 1)), options?.sourceStart ?? 0);
+    const available = hold || asset.kind === MediaKind.Image ? Infinity : asset.duration - sourceStart;
+    return { id, trackId, assetId: asset.id, start: options?.start ?? trackEnd(timeline, trackId), sourceStart,
+      duration: Math.min(available, options?.duration ?? (asset.kind === MediaKind.Image ? assetClipDuration(asset) : Math.max(1, asset.duration - sourceStart))),
+      volume: options?.volume ?? 1, caption: "", fadeIn: options?.fadeIn ?? 0, fadeOut: options?.fadeOut ?? 0 };
+  };
   const target = options?.trackId ? timeline.tracks.find(({ id }) => id === options.trackId) :
     timeline.tracks.find((track) => track.kind === preferredKind && acceptsAsset(track, asset) &&
-      (options?.start === undefined || isFree(timeline, createClip(track.id))));
+      (options?.start === undefined || isFree(timeline, createClip(track.id, track.kind))));
   if (options?.trackId && (!target || !acceptsAsset(target, asset))) throw new Error("素材与目标轨道不匹配");
   const track = target ?? newTrack(preferredKind, timeline.tracks);
-  const clip = linkReferenceClip(workspace.composition, fitFades(createClip(track.id)));
+  const clip = linkReferenceClip(workspace.composition, fitFades(createClip(track.id, track.kind)));
   return { clip, operations: insertOperations(clip, target ? undefined : track) };
 }
 

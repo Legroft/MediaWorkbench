@@ -1,16 +1,17 @@
 import "@douyinfe/semi-ui/react19-adapter";
-import { IconArrowLeft, IconDownload, IconExport, IconFolder, IconFolderOpen, IconHistory, IconPlus, IconSetting, IconSidebar, IconVideo } from "@douyinfe/semi-icons";
+import { IconArrowLeft, IconDownload, IconExport, IconFolder, IconFolderOpen, IconHistory, IconPlus, IconSetting, IconVideo } from "@douyinfe/semi-icons";
 import { Banner, Button, ConfigProvider, Empty, Space, Spin, Toast, Typography } from "@douyinfe/semi-ui";
 import zhCN from "@douyinfe/semi-ui/lib/es/locale/source/zh_CN";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import type { ExportOptions } from "../shared/export";
 import { Operation, timelineEnd } from "../shared/project";
-import type { Asset, Composition, GenerationRequest, WorkflowKind, WorkspaceView } from "../shared/project";
-import { api, errorMessage, fetchWorkspace, projectPath, waitJob } from "./api";
+import type { Composition, GenerationRequest, SharedAsset, WorkflowKind, WorkspaceView } from "../shared/project";
+import { api, errorMessage, fetchWorkspace, projectPath, sharedAssetUrl, waitJob } from "./api";
 import type { Job } from "./api";
 import { ContextKind, contextTarget } from "./ai-context";
 import { useAiContextMenu } from "./ai-context-menu";
-import { VersionsDialog, WorkbenchSettingsDialog } from "./dialogs";
+import { ExportDialog, VersionsDialog, WorkbenchSettingsDialog } from "./dialogs";
 import { Editor } from "./editor";
 import { ActionHint, IconAction } from "./icon-action";
 import { SelectionKind } from "./project-edit";
@@ -25,15 +26,15 @@ const MAX_UNDO = 60;
 const PROJECT_SELECTION: Selection = { kind: SelectionKind.Project };
 type History = { past: Composition[]; future: Composition[] };
 const EMPTY_HISTORY: History = { past: [], future: [] };
-const Modal = { Versions: "versions", Settings: "settings" } as const;
-type Modal = { kind: typeof Modal.Versions } | { kind: typeof Modal.Settings; workflow?: WorkflowKind };
+const Modal = { Versions: "versions", Settings: "settings", Export: "export" } as const;
+type Modal = { kind: typeof Modal.Versions | typeof Modal.Export } | { kind: typeof Modal.Settings; workflow?: WorkflowKind };
 const JobKind = { Import: "import", Comfy: "comfy", Export: "export" } as const;
 type JobKind = (typeof JobKind)[keyof typeof JobKind];
 
 function App() {
   const [workspace, setWorkspace] = useState<WorkspaceView>();
   const [inspectorHidden, setInspectorHidden] = useState(() => localStorage.getItem(INSPECTOR_KEY) === "true");
-  const [sharedAssets, setSharedAssets] = useState<Asset[]>([]);
+  const [sharedAssets, setSharedAssets] = useState<SharedAsset[]>([]);
   const contextMenu = useAiContextMenu(workspace, sharedAssets);
   const current = useRef<WorkspaceView | undefined>(undefined);
   const writeQueue = useRef<Promise<unknown>>(Promise.resolve());
@@ -88,7 +89,7 @@ function App() {
   }, [openProject, report]);
 
   const workspaceId = workspace?.id;
-  const refreshShared = useCallback(async () => setSharedAssets(await api<Asset[]>("/api/shared-assets")), []);
+  const refreshShared = useCallback(async () => setSharedAssets(await api<SharedAsset[]>("/api/shared-assets")), []);
   useEffect(() => { if (workspaceId) void refreshShared().catch(report); }, [workspaceId, refreshShared, report]);
   useEffect(() => {
     if (!workspaceId) return;
@@ -217,10 +218,11 @@ function App() {
       Toast.success({ content: "生成素材已入库" });
     });
   }
-  function exportMovie() {
+  function exportMovie(options: ExportOptions) {
+    setModal(undefined);
     beginJob(JobKind.Export, async (id) => {
       await writeQueue.current;
-      const value = await waitJob(await api<Job<{ file: string }>>(projectPath(id, "/exports"), "POST"));
+      const value = await waitJob(await api<Job<{ file: string }>>(projectPath(id, "/exports"), "POST", options));
       setDownload({ projectId: id, path: projectPath(id, `/exports/${encodeURIComponent(value.file)}`) });
     });
   }
@@ -231,7 +233,7 @@ function App() {
   }
   function shareAsset(id: string) {
     void enqueue(async (active) => {
-      await api<Asset>(projectPath(active.id, `/assets/${id}/share`), "POST");
+      await api<SharedAsset>(projectPath(active.id, `/assets/${id}/share`), "POST");
       await refreshShared();
       Toast.success({ content: "原件已登记到共享库" });
     }).catch(() => {});
@@ -244,6 +246,21 @@ function App() {
       Toast.success({ content: "共享素材已引用到工程" });
     }).catch(() => {});
   }
+  function unlistShared(id: string) {
+    return enqueue(async () => {
+      await api<{ ok: true }>(sharedAssetUrl(id), "DELETE");
+      await refreshShared();
+      setSelection((value) => value.kind === SelectionKind.SharedAsset && value.id === id ? PROJECT_SELECTION : value);
+      Toast.success({ content: "已移出共享区" });
+    });
+  }
+  function removeSharedReference(id: string) {
+    return enqueue(async (active) => {
+      accept(await api<WorkspaceView>(projectPath(active.id, `/assets/${id}`), "DELETE", { fileVersion: active.fileVersion }));
+      setSelection((value) => value.kind === SelectionKind.Asset && value.id === id ? PROJECT_SELECTION : value);
+      Toast.success({ content: "已移出工程" });
+    });
+  }
   function goHome() {
     void writeQueue.current.then(() => {
       current.current = undefined;
@@ -253,6 +270,10 @@ function App() {
     });
   }
   const busy = (kind: JobKind) => activeJobs.has(`${workspaceId}:${kind}`);
+  function toggleInspector() {
+    localStorage.setItem(INSPECTOR_KEY, String(!inspectorHidden));
+    setInspectorHidden(!inspectorHidden);
+  }
 
   return <div className="workbench" onContextMenu={contextMenu.onContextMenu} onKeyDown={contextMenu.onKeyDown}>
     <header className="appbar">
@@ -263,20 +284,15 @@ function App() {
           onClick={goHome} disabled={picking} />
         <Text className="project-name" ellipsis={{ showTooltip: true }}>{workspace.composition.title}</Text>
         <Space spacing={7} className="appbar-actions" wrap>
-          <IconAction label={inspectorHidden ? "显示属性栏" : "隐藏属性栏"} position="bottom" size="small" icon={<IconSidebar />}
-            theme={inspectorHidden ? "light" : "borderless"} onClick={() => {
-              localStorage.setItem(INSPECTOR_KEY, String(!inspectorHidden));
-              setInspectorHidden(!inspectorHidden);
-            }} />
           <IconAction label="打开工程" position="bottom" size="small" icon={<IconFolderOpen />} disabled={picking}
             onClick={() => void pickProject(false)} />
           <IconAction {...contextTarget(ContextKind.Versions)} label="工程版本" position="bottom" size="small"
             icon={<IconHistory />} onClick={() => setModal({ kind: Modal.Versions })} />
           <IconAction {...contextTarget(ContextKind.Settings)} label="工作台设置" position="bottom" size="small"
             icon={<IconSetting />} onClick={() => setModal({ kind: Modal.Settings })} />
-          <ActionHint label="导出 MP4" position="bottom"><Button aria-label="导出 MP4" size="small" theme="solid"
-            icon={<IconExport />} loading={busy(JobKind.Export)} disabled={!timelineEnd(workspace.composition.timeline)}
-            onClick={exportMovie}>导出</Button></ActionHint>
+          <Button size="small" theme="solid"
+            icon={<IconExport aria-hidden />} loading={busy(JobKind.Export)} disabled={!timelineEnd(workspace.composition.timeline)}
+            onClick={() => setModal({ kind: Modal.Export })}>导出</Button>
         </Space>
       </>}
     </header>
@@ -291,10 +307,13 @@ function App() {
         undo={() => stepHistory(true)} redo={() => stepHistory(false)} canUndo={history.past.length > 0} canRedo={history.future.length > 0}
         onImport={importFiles} importing={busy(JobKind.Import)} onWorkflow={(workflow) => setModal({ kind: Modal.Settings, workflow })}
         onGenerate={generate} generating={busy(JobKind.Comfy)} rename={rename}
-        inspectorHidden={inspectorHidden} sharedAssets={sharedAssets} onShare={shareAsset} onUseShared={useShared} />
+        inspectorHidden={inspectorHidden} toggleInspector={toggleInspector} sharedAssets={sharedAssets}
+        sharedActions={{ publish: shareAsset, add: useShared, unlist: unlistShared, remove: removeSharedReference }} />
       {modal?.kind === Modal.Versions && <VersionsDialog workspace={workspace} close={() => setModal(undefined)}
         save={(name) => action("/versions", "POST", { name })}
         restore={(id) => action(`/versions/${id}/restore`, "POST", undefined, true)} />}
+      {modal?.kind === Modal.Export && <ExportDialog totalFrames={timelineEnd(workspace.composition.timeline)}
+        close={() => setModal(undefined)} submit={exportMovie} />}
       {modal?.kind === Modal.Settings && <WorkbenchSettingsDialog workspace={workspace} workflowKind={modal.workflow}
         close={() => setModal(undefined)} save={(change) => action("/settings", "PATCH", change)}
         test={async (url) => { await api(projectPath(workspace.id, "/comfy/test"), "POST", { url }); }} />}

@@ -23,6 +23,7 @@ export async function api<T>(path: string, method = "GET", data?: unknown): Prom
 
 export const projectPath = (id: string, suffix = "") => `/api/workspaces/${id}${suffix}`;
 export const assetUrl = (workspace: WorkspaceView, id: string) => projectPath(workspace.id, `/assets/${id}`);
+export const sharedAssetUrl = (id: string) => `/api/shared-assets/${id}`;
 export const assetPreviewUrl = (workspace: WorkspaceView, id: string) => `${assetUrl(workspace, id)}/preview`;
 export const assetWaveformUrl = (workspace: WorkspaceView, id: string) => `${assetPreviewUrl(workspace, id)}?waveform=1`;
 

@@ -36,6 +36,7 @@ export const generationSchema = z.strictObject({
 const assetFields = {
   id, name: label, kind: mediaKindSchema,
   duration: frame, width: frame, height: frame, hasAudio: z.boolean(),
+  notes: z.string().optional(),
   generation: generationSchema.optional(),
 };
 export const projectAssetSchema = z.strictObject({ ...assetFields, path: z.string() });
@@ -84,6 +85,7 @@ export const documentSchema = z.strictObject({
   revision: frame,
   composition: compositionSchema,
   assets: z.array(assetSchema),
+  archivedSharedAssets: z.array(sharedAssetSchema).optional(),
   versions: z.array(versionSchema),
   settings: settingsSchema,
 });
@@ -115,6 +117,14 @@ export interface WorkspaceView {
   assets: Asset[];
   versions: { id: string; name: string; at: string }[];
   settings: Settings;
+}
+
+/** 素材在时间线和角色设定中的实际引用。版本恢复与工程移除共用。 */
+export function compositionAssetIds(composition: Composition): Set<string> {
+  const ids = new Set<string>();
+  for (const { assetId } of composition.timeline.clips) if (assetId) ids.add(assetId);
+  for (const { imageAssetId } of composition.people) if (imageAssetId) ids.add(imageAssetId);
+  return ids;
 }
 
 export const Operation = {
@@ -160,6 +170,21 @@ export type WorkbenchSettingsChange = z.infer<typeof workbenchSettingsChangeSche
 export function timelineEnd(timeline: Timeline): number {
   const references = new Set(timeline.tracks.filter(({ kind }) => kind === TrackKind.Reference).map(({ id }) => id));
   return timeline.clips.reduce((end, clip) => references.has(clip.trackId) ? end : Math.max(end, clip.start + clip.duration), 0);
+}
+
+/** 视频画面可以延用末帧。把同一素材放进音频轨时只使用原声范围。 */
+export function supportsFinalFrameHold(asset: Asset | undefined, track: TrackKind): boolean {
+  return asset?.kind === MediaKind.Video && asset.duration > 0 && (track === TrackKind.Video || track === TrackKind.Reference);
+}
+
+export function clipFitsSource(clip: Pick<Clip, "sourceStart" | "duration">, asset: Asset, track: TrackKind): boolean {
+  if (asset.kind === MediaKind.Image) return true;
+  return supportsFinalFrameHold(asset, track) ? clip.sourceStart <= asset.duration : clip.sourceStart + clip.duration <= asset.duration;
+}
+
+/** 不含末帧定格的源片段时长，用于限制音频播放和导出。 */
+export function sourcePlaybackFrames(clip: Pick<Clip, "sourceStart" | "duration">, asset: Pick<Asset, "duration">): number {
+  return Math.max(0, Math.min(clip.duration, asset.duration - clip.sourceStart));
 }
 
 /** 检查指定位置的片段交集，供落点、叠放和字幕轨校验使用。 */
@@ -331,7 +356,7 @@ export function validateComposition(composition: Composition, assets: Asset[]): 
       if (track.kind === TrackKind.Audio ? !asset.hasAudio : asset.kind === MediaKind.Audio) {
         throw new Error(`素材「${asset.name}」与轨道类型不匹配`);
       }
-      if (asset.kind !== MediaKind.Image && clip.sourceStart + clip.duration > asset.duration) {
+      if (!clipFitsSource(clip, asset, track.kind)) {
         throw new Error(`片段超出素材「${asset.name}」时长`);
       }
     }

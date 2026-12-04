@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
@@ -6,7 +7,7 @@ import { RequestError } from "./workspaces";
 
 const execute = promisify(execFile);
 const source = fileURLToPath(new URL("./windows-folder-picker.cs", import.meta.url));
-const initialDirectory = fileURLToPath(new URL("../../../", import.meta.url));
+const projectsDirectory = fileURLToPath(new URL("../../projects/", import.meta.url));
 const powerShellCommand = `
   $ErrorActionPreference = 'Stop'
   if (-not [Environment]::UserInteractive) { throw 'No interactive Windows desktop' }
@@ -28,6 +29,8 @@ export async function pickProjectFolder(create: boolean, signal: AbortSignal): P
     ? join(process.env.SystemRoot, "System32", "WindowsPowerShell", "v1.0", "powershell.exe")
     : "powershell.exe";
   try {
+    // 本机工程目录不进入版本管理，首次打开选择器时创建。
+    await mkdir(projectsDirectory, { recursive: true });
     const { stdout } = await execute(executable, [
       "-NoLogo", "-NoProfile", "-NonInteractive", "-STA", "-Command", powerShellCommand,
     ], {
@@ -39,7 +42,7 @@ export async function pickProjectFolder(create: boolean, signal: AbortSignal): P
         WORKBENCH_FOLDER_SOURCE: source,
         WORKBENCH_FOLDER_TITLE: `${confirm} · 选择工程目录`,
         WORKBENCH_FOLDER_CONFIRM: confirm,
-        WORKBENCH_FOLDER_ROOT: initialDirectory,
+        WORKBENCH_FOLDER_ROOT: projectsDirectory,
       },
     });
     return (JSON.parse(stdout) as { path: string | null }).path;

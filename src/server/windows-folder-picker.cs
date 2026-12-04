@@ -21,7 +21,7 @@ public static class MediaWorkbenchFolderPicker
             dialog.SetOptions(options | FolderOptions.PickFolders | FolderOptions.ForceFileSystem | FolderOptions.PathMustExist);
             dialog.SetTitle(title);
             dialog.SetOkButtonLabel(confirmLabel);
-            SetDefaultFolder(dialog, initialDirectory);
+            SetInitialFolder(dialog, initialDirectory);
 
             var result = dialog.Show(owner);
             if (result == cancelled_hresult)
@@ -47,7 +47,7 @@ public static class MediaWorkbenchFolderPicker
         }
     }
 
-    private static void SetDefaultFolder(IFileDialog dialog, string path)
+    private static void SetInitialFolder(IFileDialog dialog, string path)
     {
         var itemId = typeof(IShellItem).GUID;
         IShellItem folder;
@@ -57,7 +57,7 @@ public static class MediaWorkbenchFolderPicker
         }
         try
         {
-            dialog.SetDefaultFolder(folder);
+            dialog.SetFolder(folder);
         }
         finally
         {

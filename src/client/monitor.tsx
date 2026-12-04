@@ -1,5 +1,6 @@
 import {
-  IconBackward, IconClose, IconColumnsStroked, IconFile, IconForward, IconFullScreenStroked, IconLayers, IconPause, IconPlay, IconPlus,
+  IconBackward, IconChevronLeft, IconChevronRight, IconClose, IconColumnsStroked, IconFile, IconForward,
+  IconFullScreenStroked, IconLayers, IconPause, IconPlay, IconPlus,
   IconVolume2Stroked, IconVolumeSilentStroked,
 } from "@douyinfe/semi-icons";
 import { Button, Dropdown, Empty, Image, Slider, Space, Toast, Typography } from "@douyinfe/semi-ui";
@@ -18,6 +19,7 @@ import { TRACK_DRAG_TYPE } from "./project-edit";
 
 const { Text } = Typography;
 const SEQUENCE_LABEL = "成片";
+type PreviewSource = { asset: Asset; url: string; context: typeof ContextKind.Asset | typeof ContextKind.SharedAsset };
 
 export function timecode(frame: number): string {
   const pair = (value: number) => String(value).padStart(2, "0");
@@ -30,10 +32,19 @@ function opacity(clip: Pick<Clip, "duration" | "fadeIn" | "fadeOut">, position: 
     clip.fadeOut ? (clip.duration - position) / clip.fadeOut : 1));
 }
 
-export function Monitor({ workspace, timeline, frame, playing, seek, toggle, source, showSequence, setShowSequence,
+function FrameStep({ direction, frame, end, step }: {
+  direction: -1 | 1; frame: number; end: number; step: (direction: -1 | 1) => void;
+}) {
+  const previous = direction === -1;
+  return <IconAction size="small" label={previous ? "前一帧" : "后一帧"}
+    icon={previous ? <IconChevronLeft /> : <IconChevronRight />}
+    disabled={end <= 0 || (previous ? frame <= 0 : frame >= end - 1)} onClick={() => step(direction)} />;
+}
+
+export function Monitor({ workspace, timeline, frame, playing, seek, step, toggle, source, showSequence, setShowSequence,
   comparison, setComparison, previewEnd, sequenceEnd }: {
   workspace: WorkspaceView; timeline: Timeline; frame: number; playing: boolean;
-  seek: (frame: number) => void; toggle: () => void; source?: Asset;
+  seek: (frame: number) => void; step: (direction: -1 | 1) => void; toggle: () => void; source?: PreviewSource;
   showSequence: boolean; setShowSequence: (value: boolean) => void;
   comparison: string[] | null; setComparison: (value: string[] | null) => void; previewEnd: number; sequenceEnd: number;
 }) {
@@ -46,14 +57,14 @@ export function Monitor({ workspace, timeline, frame, playing, seek, toggle, sou
   const effects = useMemo(() => clipEffects(timeline), [timeline]);
   const sequence = <SequencePreview workspace={workspace} frame={frame}
     end={sequenceEnd} playing={playing} muted={muted} effects={effects} />;
-  const sourceAsset = comparison === null && !showSequence ? source : undefined;
+  const sourcePreview = comparison === null && !showSequence ? source : undefined;
   const compareOptions = timeline.tracks.filter(visualTrack);
   const comparedTracks = (comparison ?? []).map((id) => compareOptions.find((track) => track.id === id)).filter((track) => track !== undefined);
   const addComparison = (id: string) => setComparison([...new Set([...(comparison ?? []), id])]);
   const remainingTracks = compareOptions.filter(({ id }) => !comparison?.includes(id));
   return <section className="panel monitor" aria-label="预览" data-compare-drop={dragOver || undefined}
-    {...contextTarget(sourceAsset ? ContextKind.Asset : ContextKind.Preview, sourceAsset?.id)}
-    data-ai-frame={sourceAsset ? undefined : sequencePosition} data-ai-comparison-tracks={comparison?.join(",")}
+    {...contextTarget(sourcePreview?.context ?? ContextKind.Preview, sourcePreview?.asset.id)}
+    data-ai-frame={sourcePreview ? undefined : sequencePosition} data-ai-comparison-tracks={comparison?.join(",")}
     onDragOver={(event) => {
       if (!event.dataTransfer.types.includes(TRACK_DRAG_TYPE)) return;
       event.preventDefault();
@@ -68,7 +79,7 @@ export function Monitor({ workspace, timeline, frame, playing, seek, toggle, sou
       event.preventDefault();
       addComparison(id);
     }}>
-    {sourceAsset ? <SourceMonitor key={sourceAsset.id} src={assetUrl(workspace, sourceAsset.id)} asset={sourceAsset} /> : <>
+    {sourcePreview ? <SourceMonitor key={sourcePreview.asset.id} {...sourcePreview} /> : <>
       <div className={comparison === null ? "monitor-stage" : "monitor-stage compare-stage"} ref={stage}>
         {comparison !== null ? <section className="compare-workspace" aria-label="轨道对比">
           <div className="compare-toolbar">
@@ -102,8 +113,10 @@ export function Monitor({ workspace, timeline, frame, playing, seek, toggle, sou
         <Space spacing={5} className="monitor-transport">
           <IconAction size="small" label="回到起点" icon={<IconBackward />}
             disabled={!total} onClick={() => seek(0)} />
+          <FrameStep direction={-1} frame={frame} end={total} step={step} />
           <IconAction size="small" theme="light" label={playing ? "暂停" : "播放"}
             icon={playing ? <IconPause /> : <IconPlay />} disabled={!total} onClick={toggle} />
+          <FrameStep direction={1} frame={frame} end={total} step={step} />
           <IconAction size="small" label="跳到结尾" icon={<IconForward />}
             disabled={!total} onClick={() => seek(total)} />
         </Space>
@@ -117,8 +130,8 @@ export function Monitor({ workspace, timeline, frame, playing, seek, toggle, sou
       </div>
     </>}
     <div className="monitor-switch">
-      {source && comparison === null && <IconAction size="small" label={sourceAsset ? "预览时间线" : "预览源素材"}
-        icon={sourceAsset ? <IconLayers /> : <IconFile />} onClick={() => setShowSequence(Boolean(sourceAsset))} />}
+      {source && comparison === null && <IconAction size="small" label={sourcePreview ? "预览时间线" : "预览源素材"}
+        icon={sourcePreview ? <IconLayers /> : <IconFile />} onClick={() => setShowSequence(Boolean(sourcePreview))} />}
       <IconAction size="small" label={comparison === null ? "轨道对比" : "退出轨道对比"} icon={<IconColumnsStroked />}
         aria-pressed={comparison !== null} theme={comparison === null ? "borderless" : "light"}
         onClick={() => setComparison(comparison === null ? [] : null)} />
@@ -181,33 +194,47 @@ function TrackComparison({ track, workspace, position, playing, remove, effects 
   </article>;
 }
 
-function SourceMonitor({ src, asset }: { src: string; asset: Asset }) {
+function SourceMonitor({ url, asset, context }: PreviewSource) {
   const media = useRef<HTMLMediaElement>(null);
   const [playing, setPlaying] = useState(false);
   const [position, setPosition] = useState(0);
+  function seekSource(frame: number) {
+    const element = media.current;
+    if (!element?.readyState) return;
+    element.currentTime = frame / FPS;
+    setPosition(frame);
+  }
+  function stepSource(direction: -1 | 1) {
+    const element = media.current;
+    if (!element?.readyState) return;
+    const frame = Math.round(element.currentTime * FPS);
+    element.pause();
+    seekSource(Math.max(0, Math.min(asset.duration - 1, frame + direction)));
+  }
   const events = {
     onPlay: () => setPlaying(true), onPause: () => setPlaying(false), onEnded: () => setPlaying(false),
     onTimeUpdate: (event: React.SyntheticEvent<HTMLMediaElement>) => setPosition(Math.round(event.currentTarget.currentTime * FPS)),
   };
   return <>
-    <div className="monitor-stage" {...contextTarget(ContextKind.Asset, asset.id)} data-ai-source-frame={position}>
+    <div className="monitor-stage" {...contextTarget(context, asset.id)} data-ai-source-frame={position}>
       <div className="monitor-screen">
-      {asset.kind === MediaKind.Image ? <Image src={src} preview={false} width="100%" height="100%"
+      {asset.kind === MediaKind.Image ? <Image src={url} preview={false} width="100%" height="100%"
         alt={asset.name} imgStyle={{ objectFit: "contain" }} /> :
-        asset.kind === MediaKind.Video ? <video ref={media as RefObject<HTMLVideoElement>} src={src} playsInline
+        asset.kind === MediaKind.Video ? <video ref={media as RefObject<HTMLVideoElement>} src={url} playsInline
           className="monitor-media" preload="metadata" {...events} /> :
           <div className="monitor-empty"><AssetGlyph kind={MediaKind.Audio} />
-            <audio ref={media as RefObject<HTMLAudioElement>} src={src} preload="metadata" {...events} /></div>}
+            <audio ref={media as RefObject<HTMLAudioElement>} src={url} preload="metadata" {...events} /></div>}
     </div></div>
     {asset.kind !== MediaKind.Image && <div className="source-controls">
-      <IconAction size="small" theme="light" label={playing ? "暂停素材" : "播放素材"} icon={playing ? <IconPause /> : <IconPlay />}
-        onClick={() => { if (playing) media.current?.pause(); else void media.current?.play().catch(() => {}); }} />
+      <Space spacing={4}>
+        {asset.kind === MediaKind.Video && <FrameStep direction={-1} frame={position} end={asset.duration} step={stepSource} />}
+        <IconAction size="small" theme="light" label={playing ? "暂停素材" : "播放素材"} icon={playing ? <IconPause /> : <IconPlay />}
+          onClick={() => { if (playing) media.current?.pause(); else void media.current?.play().catch(() => {}); }} />
+        {asset.kind === MediaKind.Video && <FrameStep direction={1} frame={position} end={asset.duration} step={stepSource} />}
+      </Space>
       <Slider aria-label="素材播放进度" value={Math.min(position, asset.duration)} min={0} max={Math.max(1, asset.duration)}
         tipFormatter={(value) => timecode(Number(value))}
-        onChange={(value) => {
-          if (media.current && media.current.readyState) media.current.currentTime = Number(value) / FPS;
-          setPosition(Number(value));
-        }} />
+        onChange={(value) => seekSource(Number(value))} />
       <Text className="timecode" size="small">{timecode(position)}</Text>
     </div>}
   </>;
@@ -218,7 +245,9 @@ function MonitorLayer({ asset, src, clip, position, playing, visible, muted, eff
   position: number; playing: boolean; visible: boolean; muted: boolean;
 }) {
   const media = useRef<HTMLMediaElement>(null);
-  const target = (clip.sourceStart + position) / FPS;
+  const holding = visible && asset.kind === MediaKind.Video && clip.sourceStart + position >= asset.duration;
+  const target = (holding ? asset.duration : clip.sourceStart + position) / FPS;
+  const active = playing && !holding;
   const fade = opacity(clip, position);
   const style = { opacity: fade, clipPath: undefined as string | undefined };
   let gain = fade;
@@ -238,19 +267,21 @@ function MonitorLayer({ asset, src, clip, position, playing, visible, muted, eff
     const element = media.current;
     if (!element) return;
     const sync = () => {
-      if (element.readyState && Math.abs(element.currentTime - target) > (playing ? 0.18 : 0.012)) element.currentTime = target;
-      element.volume = Math.min(1, clip.volume * gain);
-      if (playing && element.paused) void element.play().catch(() => {});
-      if (!playing && !element.paused) element.pause();
+      // 定格时定位到浏览器可解码的最后一帧，并让时间线继续前进。
+      const mediaTime = holding && Number.isFinite(element.duration) ? Math.max(0, element.duration - 0.001) : target;
+      if (element.readyState && Math.abs(element.currentTime - mediaTime) > (holding ? 0.001 : active ? 0.18 : 0.012)) element.currentTime = mediaTime;
+      element.volume = holding ? 0 : Math.min(1, clip.volume * gain);
+      if (active && element.paused) void element.play().catch(() => {});
+      if (!active && !element.paused) element.pause();
     };
     sync();
     element.addEventListener("loadedmetadata", sync);
     return () => element.removeEventListener("loadedmetadata", sync);
-  }, [target, playing, clip.volume, gain]);
+  }, [target, active, holding, clip.volume, gain]);
   if (asset.kind === MediaKind.Image) return <div className="monitor-media image-layer" style={style} data-preview-clip={clip.id}>
     <Image src={src} alt="" width="100%" height="100%" preview={false} imgStyle={{ objectFit: "contain" }} />
   </div>;
   if (!visible) return <audio ref={media as RefObject<HTMLAudioElement>} src={src} muted={muted} preload="metadata" data-preview-clip={clip.id} />;
   return <video ref={media as RefObject<HTMLVideoElement>} src={src} style={style} data-preview-clip={clip.id}
-    className="monitor-media" playsInline muted={muted} preload="auto" />;
+    className="monitor-media" playsInline muted={muted || holding} preload="auto" />;
 }

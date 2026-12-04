@@ -2,6 +2,7 @@ node_modules/
 dist/
 .workbench-cache/
 .workbench-shared/
+/projects/
 samples/**/exports/
 samples/**/media-workbench.pre-migration-*.json
 *.log

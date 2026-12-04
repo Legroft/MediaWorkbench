@@ -1,19 +1,21 @@
 import {
   IconAlignHCenterStroked, IconChevronDown, IconChevronRight, IconCommand, IconDelete, IconEyeClosedStroked, IconEyeOpenedStroked, IconLayers, IconLock, IconMinusCircleStroked,
-  IconImage, IconMusicNoteStroked, IconPlus, IconPlusCircleStroked, IconRedo, IconScissors, IconText, IconUndo,
+  IconExpand, IconImage, IconMusicNoteStroked, IconPlus, IconPlusCircleStroked, IconRedo, IconScissors, IconScissorsStroked, IconText, IconUndo,
   IconVideo, IconVolume2Stroked, IconVolumeSilentStroked,
 } from "@douyinfe/semi-icons";
 import { Button, Dropdown, Modal, Slider, Space } from "@douyinfe/semi-ui";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
-import type { CSSProperties, DragEvent, PointerEvent } from "react";
-import { FPS, isFree, MediaKind, Operation, TrackKind, timelineEnd } from "../shared/project";
-import type { Asset, Clip, GenerationRequest, Shot, Track, WorkflowKind, WorkspaceView } from "../shared/project";
+import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { CSSProperties, DragEvent, MouseEvent, PointerEvent } from "react";
+import { clipFitsSource, FPS, isFree, MediaKind, Operation, sourcePlaybackFrames, supportsFinalFrameHold, TrackKind, timelineEnd } from "../shared/project";
+import type { Asset, Clip, GenerationRequest, SharedAsset, Shot, Track, WorkflowKind, WorkspaceView } from "../shared/project";
 import { addReferenceClips, newReferenceTrack, shotAssets, shotAt, visualTrack } from "../shared/references";
 import { orderedClips } from "../shared/transitions";
-import { assetWaveformUrl } from "./api";
+import { assetUrl, assetWaveformUrl, sharedAssetUrl } from "./api";
 import { ContextKind, contextTarget } from "./ai-context";
+import { useCtrlWheelZoom } from "./ctrl-wheel-zoom";
 import { editorShortcut, SHORTCUTS } from "./editor-shortcuts";
-import { Inspector } from "./inspector";
+import { Inspector, InspectorHeader } from "./inspector";
+import type { SharedAssetActions } from "./inspector";
 import { ActionHint, IconAction } from "./icon-action";
 import { Library } from "./library";
 import { MediaThumbnail } from "./media-thumbnail";
@@ -35,6 +37,7 @@ const CLIP_DRAG_THRESHOLD = 3;
 const SNAPPING_KEY = "media-workbench:timeline-snapping";
 const COLLAPSED_TRACKS_KEY = "media-workbench:collapsed-tracks";
 const DragMode = { Move: "move", Left: "left", Right: "right" } as const;
+const TimelineTool = { Pointer: "pointer", Razor: "razor" } as const;
 type DragMode = (typeof DragMode)[keyof typeof DragMode];
 const trackIcon = { storyboard: IconLayers, reference: IconImage, video: IconVideo, audio: IconMusicNoteStroked, captions: IconText };
 type TimelineItem = Clip | Shot;
@@ -51,11 +54,11 @@ type EditorProps = {
   onImport: (files: File[]) => void; importing: boolean;
   rename: (id: string, name: string) => void; onWorkflow: (kind: WorkflowKind) => void;
   onGenerate: (input: GenerationRequest) => void; generating: boolean;
-  inspectorHidden: boolean; sharedAssets: Asset[]; onShare: (id: string) => void; onUseShared: (id: string) => void;
+  inspectorHidden: boolean; toggleInspector: () => void; sharedAssets: SharedAsset[]; sharedActions: SharedAssetActions;
 };
 
 /** 用相同的裁切边界处理原始位置和吸附位置，保持素材入点与淡入淡出有效。 */
-function placeItem(base: TimelineItem, trackId: string, mode: DragMode, shift: number, sourceDuration: number): TimelineItem {
+function placeItem(base: TimelineItem, trackId: string, mode: DragMode, shift: number, sourceDuration: number, hold = false): TimelineItem {
   const result = { ...base, trackId };
   if (mode === DragMode.Move) {
     result.start = Math.max(0, base.start + shift);
@@ -64,11 +67,35 @@ function placeItem(base: TimelineItem, trackId: string, mode: DragMode, shift: n
     const movement = Math.max(-base.start, sourceLimit, Math.min(shift, base.duration - 1));
     result.start += movement;
     result.duration -= movement;
-    if (isClip(result) && sourceDuration !== Infinity) result.sourceStart += movement;
+    if (isClip(result) && sourceDuration !== Infinity) result.sourceStart = Math.min(sourceDuration, result.sourceStart + movement);
   } else {
-    result.duration = Math.min(sourceDuration - (isClip(base) ? base.sourceStart : 0), Math.max(1, base.duration + shift));
+    const available = hold ? Infinity : sourceDuration - (isClip(base) ? base.sourceStart : 0);
+    result.duration = Math.min(available, Math.max(1, base.duration + shift));
   }
   return isClip(result) ? fitFades(result) : result;
+}
+
+function extendItem(workspace: WorkspaceView, item: TimelineItem, to: number): TimelineItem | undefined {
+  const { timeline } = workspace.composition;
+  const track = timeline.tracks.find(({ id }) => id === item.trackId);
+  if (!track || track.locked || (!isClip(item) && track.disabled)) return;
+  const end = item.start + item.duration;
+  if (to >= item.start && to <= end) return;
+  const left = to < item.start;
+  let edge = to;
+  if (track.kind === TrackKind.Captions) {
+    // 字幕轨保持现有空隙上限，延长只改变所选片段的边缘。
+    for (const other of timeline.clips) {
+      if (other.trackId !== track.id || other.id === item.id) continue;
+      const otherEnd = other.start + other.duration;
+      if (left && otherEnd <= item.start) edge = Math.max(edge, otherEnd);
+      if (!left && other.start >= end) edge = Math.min(edge, other.start);
+    }
+  }
+  const asset = isClip(item) ? workspace.assets.find(({ id }) => id === item.assetId) : undefined;
+  const result = placeItem(item, track.id, left ? DragMode.Left : DragMode.Right,
+    edge - (left ? item.start : end), asset?.duration || Infinity, supportsFinalFrameHold(asset, track.kind));
+  return result.duration > item.duration ? result : undefined;
 }
 
 /** 剪辑、分镜和源素材共用预览区，分镜轨是参考轨，不参与合成。 */
@@ -79,6 +106,9 @@ export function Editor(props: EditorProps) {
   const [showSequence, setShowSequence] = useState(true);
   const [comparison, setComparison] = useState<string[] | null>(null);
   const [draggedAssetId, setDraggedAssetId] = useState<string>();
+  const [tool, setTool] = useState<(typeof TimelineTool)[keyof typeof TimelineTool]>(TimelineTool.Pointer);
+  const razor = tool === TimelineTool.Razor;
+  const toggleRazor = () => setTool(razor ? TimelineTool.Pointer : TimelineTool.Razor);
   const collapsedTracksKey = `${COLLAPSED_TRACKS_KEY}:${workspace.id}`;
   const [collapsedTracks, setCollapsedTracks] = useState(() =>
     new Set((localStorage.getItem(collapsedTracksKey) ?? "").split(",").filter(Boolean)));
@@ -96,12 +126,17 @@ export function Editor(props: EditorProps) {
   const selectedClip = selection.kind === SelectionKind.Clip ? timeline.clips.find(({ id }) => id === selection.id) : undefined;
   const selectedItem = selectedClip ?? shot;
   const selectedTrack = selectedItem && timeline.tracks.find(({ id }) => id === selectedItem.trackId);
-  const sourceId = selection.kind === SelectionKind.Asset ? selectionId :
+  const sharedAsset = selection.kind === SelectionKind.SharedAsset ? props.sharedAssets.find(({ id }) => id === selectionId) : undefined;
+  const projectSourceId = selection.kind === SelectionKind.Asset ? selectionId :
     selectedTrack?.kind === TrackKind.Reference ? selectedClip?.assetId :
       person?.imageAssetId ?? (shot && !shotTrack?.disabled ? shotAssets(timeline, shot, workspace.assets)[0]?.id : undefined);
-  const source = workspace.assets.find(({ id }) => id === sourceId);
+  const asset = sharedAsset ?? workspace.assets.find(({ id }) => id === projectSourceId);
+  const sourceId = sharedAsset?.id ?? projectSourceId;
+  const source = asset && { asset, url: sharedAsset ? sharedAssetUrl(asset.id) : assetUrl(workspace, asset.id),
+    context: sharedAsset ? ContextKind.SharedAsset : ContextKind.Asset } as const;
   const canRemove = Boolean(selectedItem && selectedTrack && !selectedTrack.locked && (!shot || !selectedTrack.disabled));
   const canSplit = Boolean(canRemove && selectedItem && frame > selectedItem.start && frame < selectedItem.start + selectedItem.duration);
+  const canExtend = selectedItem && extendItem(workspace, selectedItem, frame) !== undefined;
   const mutate = (operations: Parameters<Edit>[0]) => void edit(operations).catch(() => {});
 
   function position(value: number) {
@@ -130,6 +165,11 @@ export function Editor(props: EditorProps) {
     setPlaying(false);
     setShowSequence(true);
     position(next);
+  }
+  /** 逐帧停在可播放的帧内，时间线尾端仍可用跳转按钮定位。 */
+  function stepFrame(direction: -1 | 1) {
+    const next = Math.max(0, frameRef.current + direction);
+    seek(previewEnd ? Math.min(previewEnd - 1, next) : next);
   }
   function toggle() {
     if (!previewEnd) return;
@@ -217,14 +257,12 @@ export function Editor(props: EditorProps) {
       return entry.operations;
     }).then(() => { if (id) select({ kind: SelectionKind.Clip, id }); }).catch(() => {});
   }
-  function split() {
-    if (!canSplit || !selectedItem) return;
-    const { id } = selectedItem;
-    const splitAt = frameRef.current;
+  function cut(selected: TimelineItem, splitAt: number) {
+    const { id } = selected;
     const rightId = crypto.randomUUID();
     void edit((latest) => {
       const { timeline, shots } = latest.composition;
-      const item = (isClip(selectedItem) ? timeline.clips : shots).find((item) => item.id === id);
+      const item = (isClip(selected) ? timeline.clips : shots).find((item) => item.id === id);
       const track = timeline.tracks.find(({ id }) => id === item?.trackId);
       if (!item || !track || track.locked || (!isClip(item) && track.disabled) ||
           splitAt <= item.start || splitAt >= item.start + item.duration) return [];
@@ -233,13 +271,28 @@ export function Editor(props: EditorProps) {
       if (!isClip(item)) return [{ type: Operation.PutShots, shots: [
         { ...item, duration: leftDuration }, { ...item, id: rightId, start: splitAt, duration: rightDuration },
       ] }];
-      const isTimed = latest.assets.some(({ id, duration }) => id === item.assetId && duration > 0);
+      const asset = latest.assets.find(({ id }) => id === item.assetId);
       return [{ type: Operation.PutClips, clips: [
         fitFades({ ...item, duration: leftDuration, fadeOut: Math.max(0, item.fadeOut - rightDuration) }),
         fitFades({ ...item, id: rightId, start: splitAt, duration: rightDuration,
-          sourceStart: isTimed ? item.sourceStart + leftDuration : 0, fadeIn: Math.max(0, item.fadeIn - leftDuration) }),
+          sourceStart: asset?.duration ? Math.min(asset.duration, item.sourceStart + leftDuration) : 0,
+          fadeIn: Math.max(0, item.fadeIn - leftDuration) }),
       ] }];
     }).catch(() => {});
+  }
+  function split() {
+    if (canSplit && selectedItem) cut(selectedItem, frameRef.current);
+  }
+  function extend() {
+    if (!selectedItem) return;
+    const to = frameRef.current;
+    mutate((latest) => {
+      const { timeline, shots } = latest.composition;
+      const item = (isClip(selectedItem) ? timeline.clips : shots).find(({ id }) => id === selectedItem.id);
+      const result = item && extendItem(latest, item, to);
+      if (!result) return [];
+      return isClip(result) ? [{ type: Operation.PutClips, clips: [result] }] : [{ type: Operation.PutShots, shots: [result] }];
+    });
   }
   function remove() {
     if (!canRemove || !selectedItem) return;
@@ -254,16 +307,19 @@ export function Editor(props: EditorProps) {
   }
   const onShortcut = useEffectEvent((event: KeyboardEvent) => {
     const command = editorShortcut(event);
-    if (!command) return;
+    if (!command || (command === "pointer" && !razor)) return;
     event.preventDefault();
     switch (command) {
       case "play": toggle(); break;
       case "split": split(); break;
+      case "razor": toggleRazor(); break;
+      case "pointer": setTool(TimelineTool.Pointer); break;
+      case "extend": extend(); break;
       case "remove": remove(); break;
       case "undo": props.undo(); break;
       case "redo": props.redo(); break;
-      case "previous": seek(Math.max(0, frameRef.current - 1)); break;
-      case "next": seek(frameRef.current + 1); break;
+      case "previous": stepFrame(-1); break;
+      case "next": stepFrame(1); break;
       case "start": seek(0); break;
       case "end": seek(Math.max(previewEnd, ...[...shots, ...timeline.clips].map(({ start, duration }) => start + duration))); break;
     }
@@ -276,35 +332,39 @@ export function Editor(props: EditorProps) {
 
   return <main className="editor-layout" data-inspector-hidden={props.inspectorHidden || undefined}>
     <Library workspace={workspace} selection={selection} select={select} edit={edit}
-      onImport={onImport} inserting={importing} onInsert={insert} sharedAssets={props.sharedAssets} onUseShared={props.onUseShared}
+      onImport={onImport} inserting={importing} onInsert={insert} sharedAssets={props.sharedAssets}
       onDragAsset={setDraggedAssetId} />
     <Monitor workspace={workspace} timeline={timeline} frame={frame} playing={playing}
-      seek={seek} toggle={toggle} source={source} showSequence={showSequence}
+      seek={seek} step={stepFrame} toggle={toggle} source={source} showSequence={showSequence}
       setShowSequence={(next) => { setShowSequence(next); if (!next) setPlaying(false); }}
       comparison={comparison} setComparison={(tracks) => {
         if (tracks === null || comparison === null) setPlaying(false);
         setComparison(tracks);
       }} previewEnd={previewEnd} sequenceEnd={total} />
-    {!props.inspectorHidden && <Inspector workspace={workspace} selection={selection} edit={edit} rename={props.rename}
+    {props.inspectorHidden ? <aside className="panel inspector" aria-label="属性栏">
+      <InspectorHeader collapsed toggle={props.toggleInspector} />
+    </aside> : <Inspector workspace={workspace} selection={selection} edit={edit} rename={props.rename}
       onInsert={insert} onWorkflow={props.onWorkflow} onGenerate={props.onGenerate}
-      onShare={props.onShare} onAddReferences={(shotId, ids) => addReferences(ids, { shotId })}
-      processing={props.generating} close={() => select({ kind: SelectionKind.Project })} />}
+      sharedAsset={sharedAsset} sharedActions={props.sharedActions} onAddReferences={(shotId, ids) => addReferences(ids, { shotId })}
+      processing={props.generating} toggle={props.toggleInspector} close={() => select({ kind: SelectionKind.Project })} />}
     <TimelinePanel workspace={workspace} selection={selection} select={select} frame={frame} seek={seek}
       onAddShot={addShot} onAddCaption={addCaption} drop={drop} edit={edit} draggedAssetId={draggedAssetId}
       undo={props.undo} redo={props.redo} canUndo={props.canUndo} canRedo={props.canRedo}
-      split={split} remove={remove} canSplit={canSplit} canRemove={canRemove}
+      split={split} cut={cut} razor={razor} toggleRazor={toggleRazor} extend={extend} canExtend={Boolean(canExtend)}
+      remove={remove} canSplit={canSplit} canRemove={canRemove}
       addTrack={addTrack}
       collapsedTracks={collapsedTracks} setTrackExpanded={setTrackExpanded} />
   </main>;
 }
 
 function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, onAddCaption, drop, edit,
-  draggedAssetId, undo, redo, canUndo, canRedo, split, remove, canSplit, canRemove, addTrack,
+  draggedAssetId, undo, redo, canUndo, canRedo, split, cut, razor, toggleRazor, extend, canExtend, remove, canSplit, canRemove, addTrack,
   collapsedTracks, setTrackExpanded }: {
   workspace: WorkspaceView; selection: Selection; select: (value: Selection) => void; frame: number; seek: (value: number) => void;
   onAddShot: (trackId: string) => void; onAddCaption: () => void; drop: (id: string, target: AssetDropTarget) => void; edit: Edit;
   draggedAssetId?: string; undo: () => void; redo: () => void; canUndo: boolean; canRedo: boolean;
   split: () => void; remove: () => void; canSplit: boolean; canRemove: boolean; addTrack: (kind: TrackKind) => void;
+  cut: (item: TimelineItem, frame: number) => void; razor: boolean; toggleRazor: () => void; extend: () => void; canExtend: boolean;
   collapsedTracks: Set<string>; setTrackExpanded: (id: string, expanded: boolean) => void;
 }) {
   const [zoom, setZoom] = useState(BASE_ZOOM);
@@ -312,12 +372,14 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
   const [preview, setPreview] = useState<TimelineItem>();
   const [snapping, setSnapping] = useState(() => localStorage.getItem(SNAPPING_KEY) !== "false");
   const [snapGuide, setSnapGuide] = useState<number>();
+  const [razorFrame, setRazorFrame] = useState<number>();
   const [assetDrop, setAssetDrop] = useState<DropPreview>();
   const [moveDrop, setMoveDrop] = useState<DropPreview>();
   const [hideStoryboard, setHideStoryboard] = useState(false);
   const [showShortcuts, setShowShortcuts] = useState(false);
   const drag = useRef<Drag | undefined>(undefined);
   const viewport = useRef<HTMLDivElement>(null);
+  const wheelPosition = useRef<{ zoom: number; left: number } | undefined>(undefined);
   const { timeline, shots } = workspace.composition;
   const shotThumbnails = useMemo(() => new Map(shots.map((shot) =>
     [shot.id, shotAssets(timeline, shot, workspace.assets)[0]])), [shots, timeline, workspace.assets]);
@@ -347,6 +409,24 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
   const clipAsset = (clip: Clip) => workspace.assets.find(({ id }) => id === clip.assetId);
   const clipPreview = preview && isClip(preview) ? preview : undefined;
   const shotPreview = preview && !isClip(preview) ? preview : undefined;
+  useEffect(() => { if (!razor) setRazorFrame(undefined); }, [razor]);
+  useCtrlWheelZoom(viewport, (scale, event, scroll) => {
+    const current = wheelPosition.current ?? { zoom, left: scroll.scrollLeft };
+    const next = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, current.zoom * scale));
+    if (next === current.zoom) return;
+    const ruler = scroll.querySelector(".ruler");
+    // 轨头固定在左侧。用时间尺的坐标换算鼠标下的时间，缩放后保持该时间点的位置。
+    const laneStart = (ruler?.getBoundingClientRect().left ?? scroll.getBoundingClientRect().left) + scroll.scrollLeft;
+    const offset = Math.max(0, event.clientX - laneStart);
+    const left = Math.max(0, (current.left + offset) * next / current.zoom - offset);
+    wheelPosition.current = { zoom: next, left };
+    setZoom(next);
+  });
+  useLayoutEffect(() => {
+    if (!wheelPosition.current) return;
+    if (viewport.current) viewport.current.scrollLeft = wheelPosition.current.left;
+    wheelPosition.current = undefined;
+  }, [zoom]);
   useEffect(() => {
     const scroll = viewport.current!;
     let task = 0;
@@ -375,8 +455,39 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
     return targets;
   }
 
+  function bladeAt(event: Pick<MouseEvent<HTMLElement>, "currentTarget" | "clientX" | "altKey">, item: TimelineItem) {
+    const track = timeline.tracks.find(({ id }) => id === item.trackId);
+    const lane = event.currentTarget.closest(".timeline-lane");
+    if (!lane || !track || track.locked || (!isClip(item) && track.disabled)) return;
+    const inside = (at: number) => item.start < at && at < item.start + item.duration;
+    const raw = (event.clientX - lane.getBoundingClientRect().left) / px;
+    if (snapping && !event.altKey) {
+      const snapped = snapCandidates([0], snapTargets(item), raw, px).find(({ frame: at }) => inside(at));
+      if (snapped) return snapped.frame;
+    }
+    const at = Math.round(raw);
+    return inside(at) ? at : undefined;
+  }
+  function selectOrCut(event: MouseEvent<HTMLElement>, item: TimelineItem) {
+    if (razor) {
+      const at = event.detail ? bladeAt(event, item) : frame;
+      if (at === undefined || at <= item.start || at >= item.start + item.duration) return;
+      cut(item, at);
+      setRazorFrame(undefined);
+    }
+    select({ kind: isClip(item) ? SelectionKind.Clip : SelectionKind.Shot, id: item.id });
+  }
+  function segmentPointer(item: TimelineItem) {
+    return {
+      onClick: (event: MouseEvent<HTMLElement>) => selectOrCut(event, item),
+      onPointerDown: (event: PointerEvent<HTMLElement>) => startItem(event, item, DragMode.Move),
+      onPointerMove: razor ? (event: PointerEvent<HTMLElement>) => setRazorFrame(bladeAt(event, item)) : undefined,
+      onPointerLeave: razor ? () => setRazorFrame(undefined) : undefined,
+    };
+  }
+
   function startItem(event: PointerEvent<HTMLElement>, item: TimelineItem, mode: DragMode) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || razor) return;
     event.stopPropagation();
     const field = document.activeElement;
     if (field instanceof HTMLElement && field.closest(".inspector")) field.blur();
@@ -404,7 +515,8 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
       if (isClip(base)) newLane = hit?.closest<HTMLElement>("[data-new-track-drop]");
       const target = timeline.tracks.find(({ id }) => id === lane?.dataset.trackId);
       const textTrack = isClip(base) ? TrackKind.Captions : TrackKind.Storyboard;
-      if (target && !target.locked && !target.disabled && (asset ? acceptsAsset(target, asset) : target.kind === textTrack)) {
+      if (target && !target.locked && !target.disabled && (asset && isClip(base) ? acceptsAsset(target, asset) &&
+          clipFitsSource(base, asset, target.kind) : target.kind === textTrack)) {
         trackId = target.id;
       }
     }
@@ -414,7 +526,9 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
       setMoveDrop(undefined);
     }
     current.createsTrack = Boolean(destination);
-    const place = (offset: number) => placeItem(base, trackId, mode, offset, sourceDuration);
+    const kind = timeline.tracks.find(({ id }) => id === trackId)?.kind;
+    const place = (offset: number) => placeItem(base, trackId, mode, offset, sourceDuration,
+      Boolean(kind && supportsFinalFrameHold(asset, kind)));
     const fits = (item: TimelineItem) => Boolean(destination) || !isClip(item) || item.assetId !== null || isFree(timeline, item);
     const show = (result: TimelineItem, at?: number) => {
       current.result = result;
@@ -544,18 +658,19 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
     setHideStoryboard(!hideStoryboard);
   }
   function trimHandles(item: TimelineItem, locked: boolean) {
-    if (locked) return null;
+    if (locked || razor) return null;
     return <>
-      <Button type="tertiary" theme="borderless" className="trim-handle trim-left" aria-label="裁切片段左端"
+      <Button type="tertiary" theme="borderless" className="trim-handle trim-left" aria-label="裁切或延长片段左端"
         onPointerDown={(event) => startItem(event, item, DragMode.Left)} />
-      <Button type="tertiary" theme="borderless" className="trim-handle trim-right" aria-label="裁切片段右端"
+      <Button type="tertiary" theme="borderless" className="trim-handle trim-right" aria-label="裁切或延长片段右端"
         onPointerDown={(event) => startItem(event, item, DragMode.Right)} />
     </>;
   }
   const headerStyles = { "--timeline-span": `${Math.floor(visibleFrames * px)}px`,
     "--tick-size": `${ruleStep * px}px`, "--minor-tick-size": `${ruleStep * px / 8}px` } as CSSProperties;
 
-  return <section className="panel timeline" aria-label="时间线" {...contextTarget(ContextKind.Timeline)} data-ai-frame={frame}>
+  return <section className="panel timeline" aria-label="时间线" {...contextTarget(ContextKind.Timeline)} data-ai-frame={frame}
+    data-tool={razor ? TimelineTool.Razor : TimelineTool.Pointer}>
     <header className="timeline-toolbar">
       <Space spacing={3} className="timeline-actions">
         <IconAction size="small" label={SHORTCUTS.undo.label} hint={`${SHORTCUTS.undo.label} · ${SHORTCUTS.undo.keys}`}
@@ -563,7 +678,12 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
         <IconAction size="small" label={SHORTCUTS.redo.label} hint={`${SHORTCUTS.redo.label} · ${SHORTCUTS.redo.keys}`}
           onClick={redo} disabled={!canRedo} icon={<IconRedo />} />
         <IconAction size="small" label={SHORTCUTS.split.label} hint={`${SHORTCUTS.split.label} · ${SHORTCUTS.split.keys}`}
-          onClick={split} disabled={!canSplit} icon={<IconScissors />} />
+          onClick={split} disabled={!canSplit} icon={<IconScissorsStroked />} />
+        <IconAction size="small" label={SHORTCUTS.razor.label} hint={`${SHORTCUTS.razor.label} · ${SHORTCUTS.razor.keys}`}
+          onClick={() => { setRazorFrame(undefined); toggleRazor(); }} aria-pressed={razor}
+          theme={razor ? "light" : "borderless"} icon={<IconScissors />} />
+        <IconAction size="small" label={SHORTCUTS.extend.label} hint={`${SHORTCUTS.extend.label} · ${SHORTCUTS.extend.keys}`}
+          onClick={extend} disabled={!canExtend} icon={<IconExpand />} />
         <IconAction size="small" label={SHORTCUTS.remove.label} hint={`${SHORTCUTS.remove.label} · ${SHORTCUTS.remove.keys}`}
           onClick={remove} disabled={!canRemove} icon={<IconDelete />} />
         <IconAction size="small" label="片段吸附" hint={snapping ? "关闭吸附 · 按住 Alt 拖动可临时跳过" : "开启吸附"}
@@ -589,7 +709,7 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
       <Space spacing={4} className="timeline-zoom">
         <IconAction size="small" label="缩小时间线" icon={<IconMinusCircleStroked />} disabled={zoom <= MIN_ZOOM}
           onClick={() => setZoom(Math.max(MIN_ZOOM, Math.round(zoom / 1.3)))} />
-        <Slider className="timeline-zoom-slider" min={MIN_ZOOM} max={MAX_ZOOM} value={zoom} aria-label="时间线缩放"
+        <Slider className="timeline-zoom-slider" min={MIN_ZOOM} max={MAX_ZOOM} value={Math.round(zoom)} aria-label="时间线缩放"
           onChange={(value) => setZoom(Number(value))}
           tipFormatter={(value) => `${Math.round(Number(value) / BASE_ZOOM * 100)}%`} />
         <IconAction size="small" label="放大时间线" icon={<IconPlusCircleStroked />} disabled={zoom >= MAX_ZOOM}
@@ -677,12 +797,12 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
                 const selected = selection.kind === SelectionKind.Shot && selection.id === shot.id;
                 return <div key={shot.id} className="clip-box shot-box" data-shot-id={shot.id} data-selected={selected || undefined}
                   {...contextTarget(ContextKind.Shot, shot.id)}
+                  data-locked={track.locked || track.disabled || undefined}
                   data-dragging={shot.id === shotPreview?.id || undefined}
                   style={{ left: shot.start * px, width: Math.max(2, shot.duration * px - 2),
                     "--clip-row": row } as CSSProperties}>
                   <Button type="tertiary" theme="light" className="segment story-segment" aria-pressed={selected}
-                    aria-label={shot.title} title={shot.title} onClick={() => select({ kind: SelectionKind.Shot, id: shot.id })}
-                    onPointerDown={(event) => startItem(event, shot, DragMode.Move)}>
+                    aria-label={shot.title} title={shot.title} {...segmentPointer(shot)}>
                     {media && <span className="segment-preview"><MediaThumbnail workspace={workspace} asset={media} /></span>}
                     <span className="shot-details">
                       <span className="segment-text">{shot.title}</span>
@@ -697,15 +817,18 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
                 const label = asset?.name ?? clip.caption;
                 const visual = (track.kind === TrackKind.Video || reference) && asset;
                 const wave = track.kind === TrackKind.Audio && asset?.hasAudio && asset.duration > 0;
+                const holdStart = asset && supportsFinalFrameHold(asset, track.kind) ? sourcePlaybackFrames(clip, asset) : clip.duration;
+                const hold = clip.duration - holdStart;
                 return <div key={clip.id} className={`clip-box clip-${track.kind}`}
                   {...contextTarget(ContextKind.Clip, clip.id)}
                   data-clip-id={clip.id} data-dragging={clip.id === clipPreview?.id || undefined}
+                  data-locked={track.locked || undefined}
                   data-muted={track.disabled || (track.kind === TrackKind.Audio && track.muted) || undefined}
                   data-selected={selection.kind === SelectionKind.Clip && selection.id === clip.id || undefined}
                   style={{ left: clip.start * px, width: Math.max(2, clip.duration * px - 2) }}>
-                  <Button type="tertiary" theme="light" className="segment clip-segment" title={label}
-                    aria-label={`片段 ${label}`} onClick={() => select({ kind: SelectionKind.Clip, id: clip.id })}
-                    onPointerDown={(event) => startItem(event, clip, DragMode.Move)}>
+                  <Button type="tertiary" theme="light" className="segment clip-segment"
+                    title={hold ? `${label} · 末帧定格 ${framesToSeconds(hold)} 秒` : label}
+                    aria-label={`片段 ${label}${hold ? "（含末帧定格）" : ""}`} {...segmentPointer(clip)}>
                     {visual ? <span className="segment-preview"><MediaThumbnail workspace={workspace} asset={asset} /></span> :
                       wave ? <span className="clip-wave" aria-hidden="true" style={{
                         backgroundImage: `url("${assetWaveformUrl(workspace, asset.id)}")`,
@@ -714,6 +837,7 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
                       }} /> : <Glyph />}
                     <span className="segment-text">{label}</span>
                   </Button>
+                  {hold > 0 && <span className="clip-hold" aria-hidden="true" style={{ left: holdStart * px }} />}
                   {trimHandles(clip, track.locked)}
                 </div>;
               })}
@@ -733,6 +857,8 @@ function TimelinePanel({ workspace, selection, select, frame, seek, onAddShot, o
         <div className="timeline-playhead" style={{ left: `calc(var(--track-width) + ${frame * px}px)` }} />
         {guide !== undefined && <div className="timeline-snap-guide" aria-hidden="true"
           style={{ left: `calc(var(--track-width) + ${guide * px}px)` }} />}
+        {razor && razorFrame !== undefined && <div className="timeline-razor-guide" aria-hidden="true"
+          style={{ left: `calc(var(--track-width) + ${razorFrame * px}px)` }} />}
       </div>
     </div>
   </section>;

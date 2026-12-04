@@ -1,13 +1,74 @@
 import { IconDelete, IconHistory, IconLink, IconPlus, IconRestore, IconSave, IconUpload } from "@douyinfe/semi-icons";
-import { Banner, Input, Modal, Select, Space, Tabs, TextArea, Typography, Upload } from "@douyinfe/semi-ui";
+import { Banner, Input, InputNumber, Modal, Select, Space, Switch, Tabs, TextArea, Typography, Upload } from "@douyinfe/semi-ui";
 import { useState } from "react";
-import { WORKFLOW_LABEL, WorkflowKind } from "../shared/project";
+import { DEFAULT_EXPORT_OPTIONS, EXPORT_FRAME_RATES, ExportQuality, ExportResolution } from "../shared/export";
+import type { ExportOptions } from "../shared/export";
+import { FPS, WORKFLOW_LABEL, WorkflowKind } from "../shared/project";
 import type { WorkbenchSettingsChange, Workflow, WorkflowInput, WorkspaceView } from "../shared/project";
 import { ContextKind, contextTarget } from "./ai-context";
 import { errorMessage } from "./api";
 import { IconAction } from "./icon-action";
 
 const { Text } = Typography;
+
+const ExportRange = { Whole: "whole", Custom: "custom" } as const;
+const QUALITY_LABEL = { [ExportQuality.Compact]: "省空间", [ExportQuality.Standard]: "标准", [ExportQuality.High]: "高" };
+
+export function ExportDialog({ totalFrames, close, submit }: {
+  totalFrames: number; close: () => void; submit: (options: ExportOptions) => void;
+}) {
+  const [options, setOptions] = useState(DEFAULT_EXPORT_OPTIONS);
+  const [custom, setCustom] = useState(false);
+  const [start, setStart] = useState<number>();
+  const [end, setEnd] = useState<number>();
+  const limit = totalFrames / FPS;
+  const startFrame = Math.round((start ?? 0) * FPS);
+  const endFrame = Math.round((end ?? limit) * FPS);
+  const invalid = custom && (startFrame < 0 || startFrame >= endFrame || endFrame > totalFrames);
+
+  function confirm() {
+    if (!invalid && totalFrames > 0) submit({ ...options, ...(custom && { range: { start: startFrame, end: endFrame } }) });
+  }
+
+  return <Modal title="导出 MP4" visible width={460} okText="导出" cancelText="取消" onCancel={close} onOk={confirm}
+    okButtonProps={{ disabled: invalid || !totalFrames }}>
+    <div className="dialog-fields">
+      <div className="field"><label htmlFor="export-range">导出范围</label>
+        <Select id="export-range" aria-label="导出范围" value={custom ? ExportRange.Custom : ExportRange.Whole}
+          optionList={[{ value: ExportRange.Whole, label: "整条时间线" }, { value: ExportRange.Custom, label: "自选区间" }]}
+          onChange={(value) => setCustom(value === ExportRange.Custom)} />
+      </div>
+      {custom && <div className="field-pair">
+        <div className="field"><label htmlFor="export-in">开始（秒）</label>
+          <InputNumber id="export-in" aria-label="开始（秒）" value={start ?? 0} min={0} max={limit} precision={3} step={1 / FPS}
+            onChange={(value) => setStart(value === "" ? undefined : Number(value))} /></div>
+        <div className="field"><label htmlFor="export-out">结束（秒）</label>
+          <InputNumber id="export-out" aria-label="结束（秒）" value={end ?? Number(limit.toFixed(3))} min={0} max={Number(limit.toFixed(3))}
+            precision={3} step={1 / FPS} onChange={(value) => setEnd(value === "" ? undefined : Number(value))} /></div>
+      </div>}
+      {invalid && <Text type="danger" role="alert">请选择时间线内的区间，结束时间须晚于开始时间。</Text>}
+      <div className="field-pair">
+        <div className="field"><label htmlFor="export-resolution">分辨率</label>
+          <Select id="export-resolution" aria-label="分辨率" value={options.resolution}
+            optionList={Object.values(ExportResolution).map((value) => ({ value, label: value }))}
+            onChange={(resolution) => setOptions({ ...options, resolution: resolution as ExportOptions["resolution"] })} />
+        </div>
+        <div className="field"><label htmlFor="export-fps">帧率</label>
+          <Select id="export-fps" aria-label="帧率" value={options.frameRate}
+            optionList={EXPORT_FRAME_RATES.map((value) => ({ value, label: `${value} fps` }))}
+            onChange={(frameRate) => setOptions({ ...options, frameRate: frameRate as ExportOptions["frameRate"] })} />
+        </div>
+      </div>
+      <div className="field"><label htmlFor="export-quality">画质</label>
+        <Select id="export-quality" aria-label="画质" value={options.quality}
+          optionList={Object.values(ExportQuality).map((value) => ({ value, label: QUALITY_LABEL[value] }))}
+          onChange={(quality) => setOptions({ ...options, quality: quality as ExportOptions["quality"] })} />
+      </div>
+      <Space spacing={8}><Text>嵌入字幕</Text><Switch aria-label="嵌入字幕" checked={options.captions}
+        onChange={(captions) => setOptions({ ...options, captions })} /></Space>
+    </div>
+  </Modal>;
+}
 
 export function VersionsDialog({ workspace, close, save, restore }: {
   workspace: WorkspaceView; close: () => void; save: (name: string) => Promise<void>; restore: (id: string) => Promise<void>;
